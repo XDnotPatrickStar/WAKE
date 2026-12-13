@@ -21,10 +21,16 @@ const nodes=[
  [370,321,15],[300,352,16],[231,323,14],[153,344,14],[82,318,14],[30,273,15],[1,218,15]
 ]
 export const N=nodes.length
-export const gates=nodes.map(([x,z,w],i)=>{
+const forwardGates=nodes.map(([x,z,w],i)=>{
  const p=nodes[(i+N-1)%N],q=nodes[(i+1)%N],angle=Math.atan2(q[0]-p[0],p[1]-q[1])
  return {x,z,w,angle,fx:Math.sin(angle),fz:-Math.cos(angle),rx:Math.cos(angle),rz:Math.sin(angle)}
 })
+const reverseGates=forwardGates.map((_,i)=>{
+ const {x,z,w,angle,fx,fz,rx,rz}=forwardGates[(N-i)%N]
+ return {x,z,w,angle:wrap(angle+Math.PI),fx:-fx,fz:-fz,rx:-rx,rz:-rz}
+})
+export let gates=forwardGates
+export function setReverse(reversed){gates=reversed?reverseGates:forwardGates}
 export const length=gates.reduce((s,g,i)=>s+dist(g,gates[(i+1)%N]),0)
 export function track(u){
  let k=Math.floor(u),a=u-k,b=a*a,c=a*b
@@ -77,15 +83,16 @@ export class Wake {
   }
  }
 }
-export function boat(i,grid=true){
- const x=grid?[0,-4,4,-8,8,0][i]:0, z=grid?[192,185,185,179,179,176][i]:185
- return {x,y:sea(x,z,0),z,vx:0,vy:0,vz:0,heading:0,speed:0,steer:0,throttle:0,slip:0,air:0,impact:0,
+export function boat(i,grid=true,classic=false){
+ const s=gates===forwardGates?1:-1
+ const x=grid?s*[0,-4,4,-8,8,0][i]:0,z=158+s*(grid?[34,27,27,21,21,18][i]:27)
+ return {classic,charge:1,boost:0,lock:0,x,y:sea(x,z,0),z,vx:0,vy:0,vz:0,heading:s===1?0:Math.PI,speed:0,steer:0,throttle:0,slip:0,air:0,impact:0,
  yaw:0,roll:0,pitch:0,rPitch:0,rRoll:0,id:i,wake:new Wake(),passed:0,finish:0,crash:0,wakeHit:0,brake:0,stuck:0}
 }
 export function resetBoat(b,free,t){
  const g=gates[free?0:b.passed%N]
  let x=g.x-22*g.fx,z=g.z-22*g.fz
- Object.assign(b,boat(b.id,false),{x,z,y:sea(x,z,t),heading:g.angle,passed:b.passed})
+ Object.assign(b,boat(b.id,false,b.classic),{x,z,y:sea(x,z,t),heading:g.angle,passed:b.passed,charge:free?1:b.charge})
 }
 export function rank(b){
  const g=gates[b.passed%N],p=gates[(b.passed+N-1)%N]
@@ -93,8 +100,9 @@ export function rank(b){
 }
 export function aiInput(b,boats,level=1){
  const g=gates[b.passed%N],d=dist(b,g),v=b.speed
- const offset=[0,-4.1,3.8,-6.8,6.8,.4][b.id]*.83+Math.sin(.8*b.passed+b.id*4)*1.3
- const seg=dist(g,gates[(b.passed+N-1)%N]),u=b.passed+clamp((12+v*.56-d)/seg,-1,.52)
+ const laneWidth=b.classic?.83:clamp(.9-.012*(v-29),.58,.85)
+ const offset=[0,-4.1,3.8,-6.8,6.8,.4][b.id]*laneWidth+Math.sin(.8*b.passed+b.id*4)*1.3
+ const seg=dist(g,gates[(b.passed+N-1)%N]),u=b.passed+clamp((12+v*(b.classic?.56:.49)-d)/seg,-1,.54)
  const p=track(u),p2=track(u+.23)
  let x=p.x+g.rx*offset,z=p.z+g.rz*offset
  if(d>seg*1.18||((b.x-g.x)*g.fx+(b.z-g.z)*g.fz>1.5&&d>g.w)){x=g.x;z=g.z}
@@ -108,8 +116,11 @@ export function aiInput(b,boats,level=1){
  }
  const wish=Math.atan2(x-b.x,b.z-z),err=wrap(wish-b.heading),bend=Math.abs(wrap(Math.atan2(p2.x-p.x,p.z-p2.z)-b.heading))
  const line=[31.6,32.2,31.4,29.6,30.3,33][b.id]
- const target=(line+[-4.7,3.45,9.8][level])*clamp(1-(.29-.064*level)*bend-(.31-.044*level)*Math.abs(err),.38,1)
- return {turn:clamp(err*2.12-b.yaw*.22,-1,1),throttle:clamp((target-v)*.26+.64),brake:v>target+3?.47:0,slide:false}
+ const target=b.classic?(line+[-4.7,3.45,9.8][level])*clamp(1-(.29-.064*level)*bend-(.31-.044*level)*Math.abs(err),.38,1):
+ (line*1.27+[-4,11,20][level])*clamp(1-(.24-.053*level)*bend-.21*Math.abs(err),.45,1)
+ const boost=!b.classic&&level>0&&b.passed>0&&v>28&&Math.abs(err)<.22&&bend<.36&&
+  (b.charge>(level===2?.27:.56)||b.boost>.46)&&(level===2||(b.passed+b.id)%4===0)
+ return {turn:clamp(err*(b.classic?2.12:1.84)-b.yaw*.22,-1,1),throttle:boost?1:clamp((target-v)*.26+.64),brake:!boost&&v>target+3?.47:0,slide:false,boost}
 }
 function push(b,nx,nz,depth){
  b.x+=nx*depth;b.z+=nz*depth
@@ -157,19 +168,30 @@ const sources=[]
 export function tickBoat(b,boats,input,dt,t){
  b.impact=Math.max(0,b.impact-3.2*dt);b.crash=Math.max(0,b.crash-3*dt)
  const {turn,throttle,brake,slide}=input
- b.steer=damp(b.steer,turn,turn?8.6:11,dt);b.throttle=damp(b.throttle,throttle,throttle?6:10,dt);b.brake=brake
- const v=b.speed,planing=clamp((v-4)/16),water=1-b.air
- const rate=(.76+clamp(v/9)*.88-.55*planing)*(slide?1.34:1)
- b.yaw=damp(b.yaw,rate*b.steer*(.21+.79*water),5.6+2*water,dt)
+ const v=b.speed,planing=clamp((v-4)/16),water=1-b.air,fast=!b.classic
+ // Charge on flow, crossing wakes, landing, and held slides. The pump still needs water.
+ const active=fast&&input.boost&&brake<.1&&b.lock<=0&&b.charge>0
+ b.lock=Math.max(0,b.lock-dt)
+ b.boost=damp(b.boost,active?1:0,active?14:9,dt)
+ const harvest=.055+.16*clamp(b.wakeHit*7)+.12*b.air+.20*clamp(Math.abs(b.slip)/10)*(slide?1:.18)
+ b.charge=clamp(b.charge+dt*(active?-.29:b.boost>.15?0:harvest))
+ if(b.charge<=0&&active)b.lock=1.65
+ b.steer=damp(b.steer,turn,fast?(turn?10:14):(turn?8.6:11),dt)
+ b.throttle=damp(b.throttle,active?1:throttle,throttle||active?(fast?11:6):10,dt);b.brake=brake
+ const high=fast?clamp((v-25)/24):0
+ const rate=(.76+clamp(v/9)*.88-.55*planing+.49*high)*(slide?1.34:1)
+ b.yaw=damp(b.yaw,rate*b.steer*(.21+.79*water),5.6+2*water+2.9*high,dt)
  b.heading+=b.yaw*dt
  const fx=Math.sin(b.heading),fz=-Math.cos(b.heading),rx=-fz,rz=fx
  let forward=b.vx*fx+b.vz*fz,slip=b.vx*rx+b.vz*rz
  // Pump thrust falls at speed. Resistive forces act in the hull's local axes.
- const thrust=b.throttle*15.9*(1-.012*forward)-brake*(forward>1?17:5)
+ const motor=fast?27.5*(1-.0088*forward):15.9*(1-.012*forward)
+ const jet=b.boost*clamp((63-forward)*1.9,0,24)
+ const thrust=b.throttle*motor+jet-brake*(forward>1?(fast?26:17):5)
  const drag=.00535*forward*Math.abs(forward)+.063*forward+Math.tanh(forward*2)*(.48+Math.abs(b.yaw)*planing*1.6)+Math.sign(forward)*slip*slip*.019
  forward+=dt*((thrust-drag)*water-.006*forward)
  forward=Math.max(-5.6,forward)
- slip*=Math.exp(-dt*(slide?1.8:5.45+1.8*planing)*water)
+ slip*=Math.exp(-dt*(slide?1.8+.85*high:5.45+1.8*planing+3.5*high)*water)
  b.slip=slip;b.vx=fx*forward+rx*slip;b.vz=fz*forward+rz*slip
  b.x+=dt*b.vx;b.z+=dt*b.vz
  collide(b)
@@ -190,7 +212,10 @@ export function tickBoat(b,boats,input,dt,t){
  const wasAir=b.air
  b.air=clamp((-spring-.24)*4.3)
  const contact=1-b.air
- if(wasAir>.2&&b.air<=.2&&b.vy< -1.2)b.impact=clamp(-b.vy/6)
+ if(wasAir>.2&&b.air<=.2&&b.vy< -1.2){
+  b.impact=clamp(-b.vy/6)
+  if(b.boost<.15)b.charge=clamp(b.charge+.032*b.impact)
+ }
  if(spring>.09&&b.vy< -2.8)b.impact=Math.max(b.impact,clamp(-b.vy/7))
  const accel=clamp((spring*(138+planing*40)+20.0- b.vy*(14-3*planing))*contact,0,85)-20.0
  b.vy+=accel*dt;b.y+=b.vy*dt
@@ -202,7 +227,14 @@ export function tickBoat(b,boats,input,dt,t){
  b.rPitch+=dt*((pitch-b.pitch)*92*contact-12*b.rPitch-2.1*b.air)
  b.rRoll+=dt*((roll-b.roll)*82*(.3+.7*contact)-12*b.rRoll)
  b.pitch=clamp(b.pitch+dt*b.rPitch,-.44,.48);b.roll=clamp(b.roll+dt*b.rRoll,-.84,.84)
- if(b.id){b.stuck=b.speed<4?b.stuck+dt:0;if(b.stuck>3)resetBoat(b,false,t)}
+ if(b.id){
+  // A missed pylon can strand a fast rider in an endless turn. Use the same recovery line as the player.
+  if(b.lastGate!==b.passed){b.lastGate=b.passed;b.gateSince=t}
+  b.stuck=b.speed<4?b.stuck+dt:0
+  if(b.stuck>3||t-b.gateSince>7){
+   resetBoat(b,false,t);b.gateSince=t
+  }
+ }
 }
 export function hitGate(b){
  const g=gates[b.passed%N],dx=b.x-g.x,dz=b.z-g.z

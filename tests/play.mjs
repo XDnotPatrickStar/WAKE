@@ -23,6 +23,12 @@ try{
   await delay(1200);await shot('title')
   await press('h');await shot('help');await press('Escape')
   await press('o');await shot('options');await press('Escape')
+  for(const [code,index,track] of [['n',0,1],['b',1,0],['n',1,1],['b',2,0],['n',2,1],['b',-1,0],['b',0,0]]){
+    await press(code);await delay(170)
+    assert.deepEqual(await page.evaluate(()=>mix().radio),{index,track})
+  }
+  console.log('CHECKED 3 STATIONS + ALL SONGS + OFF')
+  await press('t');await delay(500);await shot('sunset');await press('t')
   await press('ArrowUp');await press('Enter');await check('run')
   await press('3');await page.keyboard.down('w');await delay(4250)
   await shot('waves')
@@ -31,7 +37,7 @@ try{
   await delay(540);await shot('rear')
   await page.keyboard.up('q');await page.keyboard.up('w');await press('r');await press('1');await delay(1400);await shot('free')
   await press('Escape');await check('pause');await press('ArrowUp');await press('Enter');await check('menu')
-  await press('ArrowUp');await press('Enter');await check('count')
+  await press('ArrowUp');await press('ArrowUp');await press('Enter');await check('count')
   await page.evaluate(()=>wake.drive(true));await advance(11000);await check('done');await shot('record')
   await press('Enter');await advance(1240);await shot('ghost')
   await page.evaluate(()=>{wake.home();wake.start('race');wake.drive(true)})
@@ -48,8 +54,13 @@ try{
   await advance(1600);await shot('north')
   await advance(2300);await shot('east')
   await advance(12000);await check('done');await shot('finish')
+  await press('Escape');await check('menu');await press('v');await press('t');await delay(250)
+  await press('ArrowDown');await press('ArrowDown');await press('Enter');await page.evaluate(()=>wake.drive(true));await advance(535);await shot('speedgate')
+  await advance(9700);await check('done');assert.equal(await page.evaluate(()=>mix().scoring.length),8)
+  await press('Escape');await press('v');await press('o');await page.selectOption('[data-opt=classic]','1');await press('Escape')
+  await press('ArrowDown');await press('Enter');await check('run');assert.ok(await page.evaluate(()=>mix().classic));await page.keyboard.down('Shift');await advance(240);assert.equal(await page.evaluate(()=>wake.boats[0].boost),0);await page.keyboard.up('Shift')
   assert.deepEqual(errors,[])
-  console.log('ALL THREE MODES PASSED')
+  console.log('ALL FOUR MODES PASSED')
  }else{
   await shot('menu')
   if(args.includes('race')){

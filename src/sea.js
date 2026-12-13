@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {bands,islands,clamp,swell} from './sim.js'
 
-const sunDir=new T.Vector3(.52,.78,-.36).normalize()
-function panorama(renderer,scene){
+const daySun=new T.Vector3(.52,.78,-.36).normalize()
+const eveningSun=new T.Vector3(-.116,.141,-1).normalize()
+function panorama(renderer,sunDir,evening=false){
  // Bake the cloud volume once into the sky and reflection probe.
  const cube=new T.WebGLCubeRenderTarget(768,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const cam=new T.CubeCamera(.1,20,cube),sky=new T.Scene()
- const mat=new T.ShaderMaterial({side:T.BackSide,uniforms:{sun:{value:sunDir}},
+ const mat=new T.ShaderMaterial({side:T.BackSide,defines:evening?{SUNDOWN:1}:{},uniforms:{sun:{value:sunDir}},
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec3 dir;uniform vec3 sun;
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -24,33 +25,74 @@ function panorama(renderer,scene){
  void main(){
   vec3 d=normalize(dir);
   float mu=max(0.,dot(d,sun)),y=max(.0,d.y);
+  #ifdef SUNDOWN
+  // Optical depth increases rapidly near the horizon. In the anti-solar
+  // direction the warm band gives way to a cooler violet afterglow.
+  float east=pow(max(0.,dot(d.xz,sun.xz)),3.);
+  vec3 horizon=mix(vec3(.88,.38,.365),vec3(1.,.50,.17),east);
+  vec3 col=mix(horizon,vec3(.53,.204,.35),smoothstep(.03,.35,y));
+  col=mix(col,vec3(.063,.096,.314),smoothstep(.08,.64,y));
+  col=mix(col,vec3(.013,.024,.115),smoothstep(.5,1.,y));
+  col+=vec3(.34,.084,.016)*pow(mu,4.)+vec3(.74,.238,.046)*pow(mu,29.);
+  #else
   vec3 col=mix(vec3(.69,.891,.99),vec3(.055,.43,.864),1.-exp(-y*5.9));
   col=mix(col,vec3(.009,.125,.498),pow(y,.7));
   col+=vec3(.3,.25,.19)*pow(mu,8.)+vec3(.66,.59,.44)*pow(mu,250.);
+  #endif
   if(d.y>.007){
    vec3 sum=vec3(0.); float a=0.;
+   #ifdef SUNDOWN
+   // Interleave the cloud samples along each view ray to hide layer banding.
+   float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+   #endif
    for(int i=0;i<22;i++){
     float h=.85+float(i)*.044;
+    #ifdef SUNDOWN
+    h+=.044*jitter;
+    #endif
     vec3 p=d*(h/max(d.y,.015));
+    #ifdef SUNDOWN
+    p.xz=p.xz*vec2(.57,.86)+vec2(7.22,-4.41);
+    #else
     p.xz=p.xz*.52+vec2(11.2,-6.75);
+    #endif
     float w=density(p);
     if(w>.001){
      float shade=density(p+sun*.103);
      float k=(1.-a)*w*.49;
+     #ifdef SUNDOWN
+     float rim=clamp(.56-.67*shade+.48*w+(.97-h)*.26,0.,1.);
+     vec3 shadow=mix(vec3(.141,.080,.216),vec3(.506,.112,.139),east);
+     vec3 edge=mix(vec3(1.08,.407,.339),vec3(1.65,.711,.219),east);
+     vec3 cloud=mix(shadow,edge,smoothstep(.14,.83,rim));
+     cloud+=vec3(.50,.186,.061)*pow(mu,9.)*(.67+rim);
+     #else
      vec3 cloud=mix(vec3(.45,.606,.773),vec3(1.27,1.23,1.15),clamp(.68-shade*.66+(h-1.2)*1.45+.6*w,0.,1.));
+     #endif
      sum+=k*cloud; a+=k;
     }
     if(a>.996)break;
    }
+   #ifdef SUNDOWN
+   col=mix(col,col*(1.-a)+sum,smoothstep(.006,.122,y)*.98*(1.-.76*pow(mu,130.)));
+   #else
    col=mix(col,col*(1.-a)+sum,smoothstep(.015,.145,y)*.96);
+   #endif
   }
+  #ifdef SUNDOWN
+  float theta=length(d-sun);
+  col+=vec3(.9,.42,.107)*exp(-theta*12.)+vec3(1.,.35,.157)*exp(-theta*45.);
+  col=mix(col,vec3(1.,1.,.808),1.-smoothstep(.025,.0285,theta));
+  col=mix(vec3(.026,.105,.153),col,smoothstep(-.16,.0,d.y));
+  #else
   col+=smoothstep(.99984,.99993,mu)*vec3(1.);
   col=mix(vec3(.036,.297,.39),col,smoothstep(-.16,.0,d.y));
+  #endif
   gl_FragColor=vec4(col,1.);
  }`})
  const mesh=new T.Mesh(new T.BoxGeometry(10,10,10),mat);sky.add(mesh);cam.update(renderer,sky)
- scene.background=cube.texture;scene.environment=cube.texture;scene.environmentIntensity=.45
  mat.dispose();mesh.geometry.dispose()
+ return cube
 }
 function noiseTex(){
  // Periodic multi-scale surface normals, foam and a refractive caustic atlas.
@@ -171,6 +213,7 @@ varying vec2 slope,wake;
 varying float crest;
 uniform sampler2D detail,bed,reflection,shadows;
 uniform vec3 sun,fogCol;
+uniform bool dusk;
 uniform vec2 screen;
 uniform float t;
 uniform vec4 hulls[6];
@@ -199,6 +242,7 @@ void main(){
  shallow*=.68+.49*floorTex.b+smoothstep(.22,1.11,caust)*.94;
  vec3 col=mix(deep,shallow,exp(-.30*max(0.,dep-1.)/max(.43,-ray.y)));
  col*=.9+.19*dot(n,sun)+.18*crest;
+ if(dusk)col=col*vec3(.97,.692,.80)+vec3(.007,.002,.022);
  float occlusion=1.;
  for(int i=0;i<6;i++){
   vec4 h=hulls[i];vec2 delta=p-h.xy;
@@ -225,7 +269,11 @@ void main(){
  float glint=pow(spec,570.)*5.6+pow(spec,72.)*.34;
  float scatter=dot(normalize(n+vec3(c.r-.5,0.,c.g-.5)*.56),halfV);
  glint+=pow(max(0.,scatter),360.)*1.8;
- col+=light*vec3(1.,.946,.795)*glint;
+ if(dusk){
+  float shine=pow(max(0.,dot(-normalize(eye.xz),normalize(sun.xz))),49.);
+  float twinkle=pow(max(0.,scatter),122.);
+  col+=light*(vec3(1.,.491,.108)*glint+vec3(.86,.229,.049)*shine*(.124+twinkle*1.7));
+ }else col+=light*vec3(1.,.946,.795)*glint;
  float edge=sandDist+.9*world.y;
  float surf=(1.-smoothstep(.5,5.5,edge))*(.84+.53*sin(3.*edge-t*2.3+a.b*4.));
  float froth=surf+1.37*(1.-exp(-.80*wake.g))+smoothstep(.49,.84,crest)*.48;
@@ -233,7 +281,7 @@ void main(){
  float mask=smoothstep(.14,1.28,froth+(a.b*.6+b.b+c.b*1.32+fine.b*1.45-2.185)*1.73-.065);
  mask*=smoothstep(.025,.33,froth);
  col=mix(col,vec3(.027,.56,.61),smoothstep(.08,.95,froth)*.25);
- col=mix(col,vec3(.86,.975,1.)*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
+ col=mix(col,(dusk?vec3(.99,.814,.747):vec3(.86,.975,1.))*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
  col=mix(col,fogCol,1.-exp(-d*d*.00000361));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -249,9 +297,14 @@ function oceanGrid(res){
  return geom
 }
 export function buildSea(scene,renderer,sun){
- panorama(renderer,scene)
+ const sunDir=daySun.clone(),daylight=panorama(renderer,sunDir)
+ scene.background=daylight.texture;scene.environment=daylight.texture;scene.environmentIntensity=.45
+ const fill=scene.children.find(o=>o.isHemisphereLight)
+ const defaults={fog:scene.fog.color.clone(),sun:sun.color.clone(),strength:sun.intensity,
+  sky:fill?.color.clone(),ground:fill?.groundColor.clone(),ambient:fill?.intensity}
+ let evening=null,refresh=false
  const mirror=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(800,450),wake=makeWake()
- const uniforms={t:0,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
+ const uniforms={t:0,dusk:false,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
  sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:6},()=>new T.Vector4(2000,2000,1,0))}
  for(const k in uniforms)uniforms[k]={value:uniforms[k]}
  const material=new T.ShaderMaterial({uniforms,vertexShader:vert,fragmentShader:frag,side:T.DoubleSide})
@@ -259,6 +312,25 @@ export function buildSea(scene,renderer,sun){
  mesh.onBeforeRender=()=>{uniforms.shadows.value=sun.shadow.map?.texture||null}
  const up=new T.Vector3(),look=new T.Vector3()
  const clip=[new T.Plane(new T.Vector3(0,1,0),.21)]
+ function setSunset(enabled){
+  const dusk=!!enabled
+  if(uniforms.dusk.value===dusk)return
+  if(dusk&&!evening)evening=panorama(renderer,eveningSun,true)
+  scene.background=scene.environment=(dusk?evening:daylight).texture
+  scene.environmentIntensity=dusk?.58:.45
+  scene.fog.color.set(dusk?0xffb092:defaults.fog)
+  sunDir.copy(dusk?eveningSun:daySun)
+  sun.color.set(dusk?0xffb157:defaults.sun)
+  sun.intensity=dusk?3.18:defaults.strength
+  if(fill){
+   fill.color.set(dusk?0xffc7cc:defaults.sky)
+   fill.groundColor.set(dusk?0x7898c6:defaults.ground)
+   fill.intensity=dusk?1.59:defaults.ambient
+  }
+  uniforms.dusk.value=dusk
+  renderer.shadowMap.needsUpdate=true
+  refresh=true
+ }
  let grid=384
  function resize(q){
   renderer.getDrawingBufferSize(uniforms.screen.value)
@@ -274,7 +346,8 @@ export function buildSea(scene,renderer,sun){
    else h.set(2000,2000,1,0)
   }
   wake.draw(renderer,boats,t)
-  if(!reflect)return
+  if(!reflect&&!refresh)return
+  refresh=false
   mirror.copy(cam,false);mirror.position.y*=-1
   cam.getWorldDirection(look);look.y*=-1
   up.set(0,1,0).applyQuaternion(cam.quaternion);up.y*=-1;mirror.up.copy(up);mirror.lookAt(look.add(mirror.position))
@@ -284,5 +357,5 @@ export function buildSea(scene,renderer,sun){
   renderer.clippingPlanes=[];renderer.setRenderTarget(null)
   mesh.visible=true;fx.visible=true
  }
- return {resize,update}
+ return {resize,update,setSunset,sunDir}
 }

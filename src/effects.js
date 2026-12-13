@@ -4,7 +4,8 @@ const sat = x => Math.max(0, Math.min(1, x));
 const mix = (a,b,t) => a + (b-a) * t;
 const rnd = Math.random;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
-const MAX_BOATS = 6, MAX_SPRAY = 9216, MAX_GLASS = 78;
+const MAX_BOATS = 6, MAX_SPRAY = 9216, MAX_GLASS = 256;
+const boostOf = b => b.classic ? 0 : sat(b.boost || 0);
 
 // Periodic turbulent density field plus a second, finer breakup octave. All
 // three spray layers share one small mipmapped texture, generated at startup.
@@ -209,6 +210,7 @@ const sprayFragment=`
 const glassVertex=`
   attribute vec4 seedXY, lifeData;
   uniform float clockT, ratio;
+  uniform vec3 vanishing;
   varying vec2 st;
   varying vec3 info;
   void main(){
@@ -219,7 +221,20 @@ const glassVertex=`
     float w=seedXY.z, h=w;
     float alpha=lifeData.y;
     vec2 axis=vec2(.0,1.);
-    if(lifeData.z>.5){
+    if(lifeData.z>1.5){
+      // Follow the projected travel direction on turns. Looking back reverses
+      // the flow instead of leaving forward-facing streaks on the rear view.
+      vec2 ray=p-vanishing.xy;
+      axis=normalize(ray*vec2(ratio,1.));
+      float u=vanishing.z<0.?1.-life:life;
+      float f=.59+.31*u+.30*u*u;
+      float boost=lifeData.z-2.;
+      p=vanishing.xy+ray*f;
+      w*=.76+.27*f;
+      h=(.07+.136*lifeData.w)*(.84+1.06*boost)*f;
+      alpha*=smoothstep(.015,.21,life)*(1.-smoothstep(.64,1.,life));
+      alpha*=smoothstep(.55,.76,max(abs(p.x),abs(p.y)));
+    }else if(lifeData.z>.5){
       axis=normalize(p*vec2(ratio,1.));
       p*=1.+life*.53;
       h*=9.+15.*lifeData.w;
@@ -246,7 +261,12 @@ const glassFragment=`
     if(r>1.) discard;
     float a=info.x;
     vec3 c=vec3(1.);
-    if(info.y>.5) {
+    if(info.y>1.5){
+      float core=1.-smoothstep(.0,.9,abs(st.x));
+      float tip=smoothstep(-1.,.22,st.y)*(1.-smoothstep(.38,1.,st.y));
+      a*=core*tip;
+      c=mix(vec3(.57,.89,1.),vec3(1.),info.z);
+    }else if(info.y>.5) {
       a*=(1.-r)*(1.-r);
     } else {
       float edge=smoothstep(.36,.83,r)*(1.-smoothstep(.78,1.,r));
@@ -266,15 +286,15 @@ export function createEffects(scene,camera) {
   scene.add(group);
   const uniforms={
     clockT:{value:0}, froth:{value:frothMap()}, ratio:{value:1},
-    eyeSpeed:{value:new THREE.Vector3()}
+    eyeSpeed:{value:new THREE.Vector3()},vanishing:{value:new THREE.Vector3(0,.22,1)}
   };
   const sheets=batch(group,'Hull spray',24,7,MAX_BOATS*3,['anchor','strength'],uniforms,sheetVertex,sheetFragment,5);
   const spray=batch(group,'Water beads',1,1,MAX_SPRAY,['born','motion','look'],uniforms,sprayVertex,sprayFragment,6);
   const glass=batch(group,'Lens',1,1,MAX_GLASS,['seedXY','lifeData'],uniforms,glassVertex,glassFragment,151,true);
   const history=new Map();
-  const lastEye=new THREE.Vector3();
+  const lastEye=new THREE.Vector3(), localVelocity=new THREE.Vector3(), inverse=new THREE.Quaternion();
   const audio=createSound();
-  let time=0, lensRate=0, lastPlayer, lastSpray=-10, lastLens=-10;
+  let time=0, lensRate=0, lastPlayer, lastSpray=-10, lastLens=-10, lastKick=-10;
 
   function bead(x,y,z,age,vx,vy,vz,life,diam,type,alpha) {
     const a=spray.array, k=spray.stride*(spray.cursor++%MAX_SPRAY);
@@ -296,6 +316,28 @@ export function createEffects(scene,camera) {
       a[k+6]=streak?1:0; a[k+7]=rnd();
     }
   }
+  // Fine glints of windblown spray use the lens batch. Seed the outer edges
+  // of the viewport instead of drawing rays over the rider and checkpoints.
+  function streaks(n,weight,boost) {
+    if(!n)return;
+    lastLens=time;
+    for(let j=0;j<n;j++) {
+      const a=glass.array, k=glass.stride*(glass.cursor++%MAX_GLASS);
+      const s=rnd()>.5?1:-1, wide=rnd()<.1;
+      if(rnd()<.76) {
+        a[k]=s*(.9+.17*rnd());
+        a[k+1]=1.95*rnd()-1.;
+      } else {
+        a[k]=s*(.46+.51*rnd());
+        a[k+1]=(rnd()<.6?-1:1)*(.92+.12*rnd());
+      }
+      a[k+2]=(.0038+.0056*rnd())*(wide?2.4:1.);
+      a[k+3]=time-.018*rnd();
+      a[k+4]=(.182+.093*rnd())*(1.-.29*boost);
+      a[k+5]=(.23+.33*rnd())*weight*(wide?.39:1.);
+      a[k+6]=2+boost; a[k+7]=rnd();
+    }
+  }
   function clear(){
     spray.array.fill(0); glass.array.fill(0);
     spray.data.needsUpdate=glass.data.needsUpdate=true;
@@ -315,13 +357,15 @@ export function createEffects(scene,camera) {
     uniforms.clockT.value=time;
     uniforms.ratio.value=camera.aspect;
     const eyeVel=uniforms.eyeSpeed.value;
-    eyeVel.copy(camera.position).sub(lastEye).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,55);
+    eyeVel.copy(camera.position).sub(lastEye).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,74);
     lastEye.copy(camera.position);
     const oldSpray=spray.cursor, oldGlass=glass.cursor;
     let count=0;
     for(let i=0;i<Math.min(boats.length,MAX_BOATS);i++) {
       const b=boats[i];
-      const speed=Math.min(48,Math.abs(b.speed)), power=sat(speed/34);
+      const speed=Math.min(67,Math.abs(b.speed)), power=sat(speed/34);
+      const boost=boostOf(b), fast=b.classic?0:sat((speed-35)/26);
+      const jetSpeed=speed-11*fast;
       const thrust=sat(b.throttle), air=sat(b.air), load=1.-sat(air*2.5);
       const impact=sat(b.impact), heading=b.heading;
       const skid=Math.max(-.81,Math.min(.81,b.slip*.058-b.steer*.31));
@@ -329,13 +373,22 @@ export function createEffects(scene,camera) {
       const lod=i===0?1:sat(23/(dst+5))*sat((152-dst)/66);
       let h=history.get(b);
       if(!h){
-        h={x:b.x,z:b.z,y:b.y,a:heading,impact:0,rate:0,next:0};
+        h={x:b.x,z:b.z,y:b.y,a:heading,impact:0,rate:0,next:0,boost:0,kick:0};
         history.set(b,h);
       }
       if (Math.hypot(b.x-h.x,b.z-h.z)>12) {
         h.x=b.x; h.z=b.z; h.y=b.y; h.a=heading;
       }
       const hit=impact>.13 && impact>h.impact+.07 && time>h.next ? impact : 0;
+      h.kick*=Math.exp(-dt*6.8);
+      if(boost>.14 && h.boost<=.14 && playing && (i || time-lastKick>.56)){
+        h.kick=1;
+        if(!i){
+          lastKick=time;
+          if(!b.reduceFx)streaks(24,.95,1);
+        }
+      }
+      h.boost=boost;
       if(hit) {
         h.next=time+.175;
         if(i===0&&playing) {
@@ -349,12 +402,13 @@ export function createEffects(scene,camera) {
           const k=count++*8, a=sheets.array;
           a[k]=b.x; a[k+1]=b.y; a[k+2]=b.z; a[k+3]=heading;
           a[k+4]=side;
-          a[k+5]=side===0?Math.max(.39*thrust,power):power;
+          a[k+5]=side===0 ? Math.max(.39*thrust,power)+.29*fast+.29*boost+.26*h.kick :
+            power+.11*fast+.058*boost;
           a[k+6]=load*(1.+side*skid+.36*impact);
           a[k+7]=i*.241+side*.682;
         }
       }
-      h.rate+=dt*lod*load*((Math.max(0,speed-.55))*(i===0?121:58)+thrust*75);
+      h.rate+=dt*lod*load*((Math.max(0,jetSpeed-.55))*(i===0?121:58)+thrust*75+boost*510+h.kick*1850);
       const n=h.rate|0;
       h.rate-=n;
       const burst=Math.round(hit*(i===0?315:195)*lod);
@@ -365,8 +419,8 @@ export function createEffects(scene,camera) {
         const a=h.a+f*diff, sn=Math.sin(a),cs=Math.cos(a);
         const side=rnd()>.5?1:-1;
         const r=rnd();
-        const type=r<.71?0:r<.926?1:2;
-        const jet=!landing && (rnd()<.167 || speed<2.2);
+        const type=r<.71+.064*fast?0:r<.926+.017*fast?1:2;
+        const jet=!landing && (rnd()<.167+.05*boost+.12*h.kick || speed<2.2);
         let out,back,push,forward,up;
         if(landing) {
           back=rnd()*2.63-1.28; out=.29+rnd()*.33;
@@ -375,15 +429,15 @@ export function createEffects(scene,camera) {
           forward=speed*.48+(rnd()-.5)*9.;
         } else if(jet) {
           back=1.55+rnd()*.24; out=rnd()*.138;
-          push=rnd()*(1.42+.119*speed);
-          up=rnd()*(1.79+.11*speed);
-          forward=-1.34-(.36+.52*rnd())*(speed+thrust*7.);
+          push=rnd()*(1.42+.119*jetSpeed+boost*2.1+h.kick*4.);
+          up=rnd()*(1.79+.11*jetSpeed+boost*1.3+h.kick*2.);
+          forward=-1.34-(.36+.52*rnd())*(speed+thrust*7.+boost*12.);
         } else {
           back=rnd()*2.05-.59;
           out=.43+rnd()*.16;
           const pressure=(.7+.48*rnd())*(1.+skid*side*.68)*(1.+impact*.38);
-          push=(1.+speed*(.22+.25*rnd()))*pressure;
-          up=(.6+speed*(.06+.163*rnd()))*pressure;
+          push=(1.+jetSpeed*(.22+.25*rnd())+boost*1.5)*pressure;
+          up=(.6+jetSpeed*(.06+.163*rnd()))*pressure;
           forward=speed*(.092+.49*rnd())-1.2;
           if(type===2) {up*=.76; push*=.89;}
           if(type===1) {up*=.71; push*=.86;}
@@ -401,11 +455,22 @@ export function createEffects(scene,camera) {
         bead(x,y,z,age,vx,up,vz,life,size,type,opacity);
       }
       if (i===0 && playing) {
-        const wind=sat((speed-22.)/16.);
-        lensRate+=wind*wind*dt*38;
+        const wind=sat((speed-22.)/(b.classic?16:24));
+        const rush=boost*sat((speed+7)/31);
+        if(!b.classic && (wind>0 || rush>0)){
+          localVelocity.set(b.vx,0,b.vz).applyQuaternion(inverse.copy(camera.quaternion).invert());
+          const v=uniforms.vanishing.value, z=Math.max(5,Math.abs(localVelocity.z));
+          const k=1.-Math.exp(-dt*9.5);
+          v.x=mix(v.x,.25*Math.tanh(3.5*localVelocity.x/z),k);
+          v.y=mix(v.y,.39*Math.tanh(3.8*localVelocity.y/z),k);
+          v.z=localVelocity.z>0?-1:1;
+        }
+        const rate=b.classic?wind*wind*38:wind*wind*155+fast*64+rush*184+h.kick*94;
+        lensRate+=rate*dt*(b.reduceFx?.105:1.);
         if(lensRate>=1) {
           const n=lensRate|0;
-          lens(n,wind,true);
+          if(b.classic)lens(n,wind,true);
+          else streaks(n,sat(.18+.55*wind+.36*rush+.44*h.kick)*(b.reduceFx?.45:1.),sat(rush+.26*fast+h.kick));
           lensRate-=n;
         }
         if(rnd()<dt*load*power*(.22+Math.abs(skid)*2.6)) lens(2,.46);
@@ -426,7 +491,7 @@ export function createEffects(scene,camera) {
     upload(glass,oldGlass);
     audio.update(dt,t,boats,playing,camera);
   }
-  return {group,update,unlock:audio.unlock,setVolume:audio.setVolume,cue:audio.cue};
+  return {group,update,unlock:audio.unlock,setVolume:audio.setVolume,cue:audio.cue,get mixer(){return audio.mixer}};
 }
 
 // A three-cylinder four-stroke: one cycle every two revolutions. Uneven pulse
@@ -446,7 +511,9 @@ function firingWave(ctx,bright) {
 }
 
 function createSound() {
-  let ctx,master,mixBus,noiseBuffer,vol=.72,wind,surfL,surfR,hiss,rumble,wash,impact,waterL,waterR;
+  let ctx,master,mixBus,mixer,noiseBuffer,vol=.72,wind,surfL,surfR,hiss,rumble,wash,impact,waterL,waterR;
+  let charge, rotor, compressor, jetWash, crossL, crossR, passing;
+  let spool=0, lastBoost=0, lastCharge=-10;
   const engines=[];
   function connect(source,pan=0) {
     const gain=ctx.createGain(), stereo=ctx.createStereoPanner();
@@ -468,6 +535,23 @@ function createSound() {
     const tap=connect(color,pan);
     source.start(0,rnd()*noiseBuffer.duration);
     return {...tap,freq:color.frequency};
+  }
+  // A lightly modulated blade tone rides under the broader intake noise.
+  // Phase jitter and the second off-axis partial keep it from sounding like
+  // an unchanging sine wave at full throttle.
+  function turbine(pan) {
+    const shaft=ctx.createOscillator(),turbulence=ctx.createBufferSource();
+    shaft.frequency.value=335;
+    shaft.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(5),new Float32Array([0,1,.21,.06,.03])));
+    const mod=filter('lowpass',23,.65),depth=ctx.createGain();
+    depth.gain.value=183;
+    turbulence.buffer=noiseBuffer;
+    turbulence.loop=true;
+    turbulence.connect(mod).connect(depth).connect(shaft.frequency);
+    const tap=connect(shaft,pan);
+    shaft.start();
+    turbulence.start(0,rnd()*noiseBuffer.duration);
+    return {...tap,freq:shaft.frequency};
   }
   function engine(index,firing,intake) {
     const voice=ctx.createOscillator();
@@ -516,7 +600,18 @@ function createSound() {
       mixBus.ratio.value=3.4;
       mixBus.attack.value=.008;
       mixBus.release.value=.19;
-      mixBus.connect(master).connect(ctx.destination);
+      // Transparent below the knee. Catch coincident engine pulses, impacts
+      // and the launch transient even at maximum user volume.
+      const safety=ctx.createWaveShaper(),curve=new Float32Array(2049);
+      for(let i=0;i<curve.length;i++){
+        const x=i/1024-1,a=Math.abs(x);
+        curve[i]=a<.72?x:Math.sign(x)*(.72+.235*Math.tanh((a-.72)/.235));
+      }
+      safety.curve=curve;
+      // The music and effects buses share a clock and a final peak guard.
+      mixer=ctx.createGain();
+      mixBus.connect(master).connect(mixer);
+      mixer.connect(safety).connect(ctx.destination);
       noiseBuffer=ctx.createBuffer(1,4*ctx.sampleRate,ctx.sampleRate);
       const d=noiseBuffer.getChannelData(0);
       for(let i=0;i<d.length;i++)d[i]=rnd()*2.-1.;
@@ -531,6 +626,13 @@ function createSound() {
       waterL=noise('highpass',1760,.9,-.76);
       waterR=noise('highpass',1650,.9,.76);
       impact=noise('lowpass',430,1.1);
+      charge=noise('bandpass',460,.85);
+      rotor=turbine(-.21);
+      compressor=turbine(.26);
+      jetWash=noise('bandpass',1520,2.35);
+      crossL=noise('bandpass',1220,1.18,-.91);
+      crossR=noise('bandpass',1310,1.18,.91);
+      passing=noise('bandpass',1240,1.12);
       if(typeof document!=='undefined'){
         document.addEventListener('visibilitychange',()=>{
           set(master.gain,document.hidden?0:vol,.018);
@@ -569,6 +671,23 @@ function createSound() {
     burst(wash,1.12*force,.84);
     tone(107,39,.17*force,.23,0,'triangle');
   }
+  function ignition(speed) {
+    const start=ctx.currentTime;
+    // Separate short low-end impact, opening pressure valve and the rising
+    // impeller. The looped layers take over as the first pressure wave fades.
+    tone(137,51,.37,.485,0,'triangle');
+    tone(78,42,.228,.52,.011);
+    tone(330+speed*5.1,1320+speed*6,.062,.49,.027);
+    charge.freq.cancelScheduledValues(start);
+    charge.freq.setValueAtTime(255,start);
+    charge.freq.exponentialRampToValueAtTime(1830,start+.122);
+    charge.freq.exponentialRampToValueAtTime(695,start+.49);
+    charge.gain.cancelScheduledValues(start);
+    charge.gain.setValueAtTime(0,start);
+    charge.gain.linearRampToValueAtTime(1.04,start+.022);
+    charge.gain.exponentialRampToValueAtTime(.67,start+.136);
+    charge.gain.exponentialRampToValueAtTime(.0001,start+.61);
+  }
   function cue(name) {
     if(!ctx)return;
     switch(name) {
@@ -593,7 +712,15 @@ function createSound() {
   function update(dt,t,boats,playing,camera) {
     if(!ctx || ctx.state==='suspended') return;
     const p=boats[0], active=playing&&!!p;
+    const boost=active?boostOf(p):0;
+    if(boost>.14 && lastBoost<=.14 && ctx.currentTime-lastCharge>.56){
+      ignition(p.speed);
+      lastCharge=ctx.currentTime;
+    }
+    if(active)lastBoost=boost;
+    spool=active?mix(spool,boost,1.-Math.exp(-dt*(boost>spool?5.1:2.85))):0;
     const right=camera.matrixWorld.elements;
+    let passLevel=0,passPan=0,passFreq=1220;
     for(let i=0;i<engines.length;i++) {
       const b=boats[i], e=engines[i];
       if(!b || !active){
@@ -605,38 +732,69 @@ function createSound() {
       const distance=Math.max(1.,Math.hypot(dx,dz));
       const pan=(dx*right[0]+dz*right[2])/distance;
       const approach=((p.vx-b.vx)*dx+(p.vz-b.vz)*dz)/distance;
-      const doppler=343/(343-Math.max(-69,Math.min(69,approach)));
+      const doppler=343/(343-Math.max(-101,Math.min(101,approach)));
       const power=sat(b.speed/37), throttle=sat(b.throttle), air=sat(b.air);
       const drive=throttle**.71;
-      const rpm=1430+power*1720+(4140+power*1010)*drive+air*(420+drive*700)
+      const force=boostOf(b), upper=b.classic?0:Math.max(0,b.speed-37)/24;
+      const motor=1430+power*1720+(4140+power*1010)*drive+air*(420+drive*700)
                 -b.impact*670+(b.brake||0)*760+Math.sin(t*12+i)*28
-                -Math.min(280,Math.abs(b.slip)*31)+(b.vy||0)*18-(b.wakeHit||0)*510;
-      e.rpm=mix(e.rpm,Math.min(8860,rpm),1.-Math.exp(-dt*(rpm>e.rpm?9.:4.6)));
+                -Math.min(280,Math.abs(b.slip)*31)+(b.vy||0)*18-(b.wakeHit||0)*510
+                +upper*(870+570*drive)+force*(195+470*drive);
+      const rpm=b.classic?Math.min(8860,motor):motor<10900?motor:10900+850*Math.tanh((motor-10900)/850);
+      e.rpm=mix(e.rpm,rpm,1.-Math.exp(-dt*(rpm>e.rpm?9.:4.6)));
       const hz=e.rpm*(1.-(i%3)*.009)*doppler/120;
       const level=i===0?.394:.205*sat(1.-distance/85)/(1.+.082*distance);
       set(e.hz,hz,.024);
-      set(e.cutoff,(530.+power*620+throttle*1780+air*550)/(1.+distance*.019));
-      set(e.gain,level*(.4+.29*power+.58*drive),.047);
-      if(i) set(e.pan,pan*.87);
+      set(e.cutoff,(530.+power*620+throttle*1780+air*550+upper*490+force*320)/(1.+distance*.019));
+      const dip=i?0:.31*Math.exp(-9*(ctx.currentTime-lastCharge));
+      set(e.gain,level*(.4+.29*power+.58*drive-.135*force-dip),dip>.14?.012:.047);
+      if(i) {
+        set(e.pan,pan*.87);
+        // Let a fast overtake sweep across the stereo field with the hull.
+        // Track the strongest pass instead of summing all nearby spray.
+        const rel=Math.hypot(p.vx-b.vx,p.vz-b.vz);
+        const proximity=sat(1-distance/23);
+        const loudness=proximity*proximity*sat((rel-3)/24)*(.6+.4*power);
+        if(loudness>passLevel){
+          passLevel=loudness; passPan=pan; passFreq=(945+power*780)*doppler;
+        }
+      }
       else {
         set(e.intakeHz,hz*1.006,.029);
         set(e.bite,.07+.31*drive+.14*air,.066);
-        set(e.fm,7.4+throttle*17.+air*8.);
+        set(e.fm,7.4+throttle*17.+air*8.+force*4.);
       }
     }
     const speed=active?sat(p.speed/38):0, water=active?1.-sat(p.air):0;
+    const fast=active&&!p.classic?sat((p.speed-35)/26):0;
     const gust=speed*speed*(.95+.055*Math.cos(t*3.1)+.041*Math.sin(t*1.8));
-    set(wind.gain,.75*gust,.126);
-    set(wind.freq,290+gust*440,.16);
-    set(rumble.gain,.49*gust+.19*speed*water);
-    set(hiss.gain,.079*gust+speed*.115*water,.094);
-    set(hiss.freq,2450+speed*2430,.17);
+    set(wind.gain,.75*gust+.084*fast+.068*boost,.126);
+    set(wind.freq,290+gust*440+fast*218+boost*236,.11);
+    set(rumble.gain,.49*gust+.19*speed*water+boost*.25);
+    set(hiss.gain,.079*gust+speed*.115*water+.034*boost+.018*fast,.094);
+    set(hiss.freq,2450+speed*2430+fast*640+boost*420,.17);
     const side=active?Math.max(-.72,Math.min(.72,p.slip*.082-p.steer*.27)):0;
-    const spray=.057*water*(speed+(active?p.throttle*.26+p.impact*.85+(p.wakeHit||0)*1.6:0));
+    const rpm=engines[0].rpm;
+    const blade=(180+rpm*.029+spool*(796+198*fast))*(1.+.005*Math.sin(t*17));
+    set(rotor.freq,blade,.037);
+    set(compressor.freq,blade*1.514+12*Math.sin(t*3.42),.072);
+    set(rotor.gain,spool*(.026+.019*boost),.039);
+    set(compressor.gain,spool*spool*.018,.048);
+    set(jetWash.freq,blade*1.36+145,.052);
+    set(jetWash.gain,spool*(.134+.049*water)+boost*.085,.04);
+    const rush=(fast*.147+boost*.156)*(.57+.43*gust);
+    set(crossL.freq,860+fast*858+spool*612+240*Math.sin(t*3.64)+side*380,.097);
+    set(crossR.freq,1020+fast*745+spool*785+310*Math.cos(t*4.03)-side*380,.08);
+    set(crossL.gain,rush*(1.-.6*side)*(.98+.142*Math.sin(6.4*t)),.089);
+    set(crossR.gain,rush*(1.+.6*side)*(.96+.149*Math.cos(5.9*t)),.089);
+    set(passing.gain,passLevel*.32,.041);
+    set(passing.pan,passPan*.86,.037);
+    set(passing.freq,passFreq,.03);
+    const spray=.057*water*(speed+boost*.39+fast*.25+(active?p.throttle*.26+p.impact*.85+(p.wakeHit||0)*1.6:0));
     set(waterL.gain,spray*(1.-side)*(.92+.09*Math.sin(17*t)));
     set(waterR.gain,spray*(1.+side)*(.92+.09*Math.cos(13*t)));
     set(surfL.gain,.112+.051*Math.sin(.78*t)+speed*.11*water,.16);
     set(surfR.gain,.108+.049*Math.sin(.81*t+1.7)+speed*.11*water,.16);
   }
-  return {unlock,setVolume,cue,update,splash};
+  return {unlock,setVolume,cue,update,splash,get mixer(){return mixer}};
 }

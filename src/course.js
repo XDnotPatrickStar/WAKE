@@ -256,9 +256,14 @@ export function buildCourse(scene,gates) {
   const foam=batch(new T.PlaneGeometry(2,2).rotateX(-PI/2),posts.length+markers.length,froth());
   foam.renderOrder=4;
   const buoy=new T.Object3D(),color=new T.Color();
-  let previous=-2;
-  function update(t,nextGate) {
+  // Paired luminous scanner collars mark the eight speed-trap gates.
+  const collars=batch(new T.TorusGeometry(1.14,.079,6,32).rotateX(Math.PI/2),32,new T.MeshBasicMaterial({color:0x4afffb}));
+  let previous=-2,lastTrap=false;
+  function update(t,nextGate,sprint=false) {
     if(!group.visible)return;
+    collars.visible=sprint
+    if(sprint!==lastTrap){previous=-2;lastTrap=sprint}
+    let ring=0
     const left=sea(posts[0].x,posts[0].z,t),right=sea(posts[1].x,posts[1].z,t);
     arch.position.set(start.x,(left+right)/2,start.z);
     arch.rotation.set(0,-start.angle,(right-left)/(2*start.w),'YXZ');
@@ -274,7 +279,14 @@ export function buildCourse(scene,gates) {
         buoy.updateMatrix();
         sleeves.setMatrixAt(j-2,buoy.matrix);
         bodies.setMatrixAt(j-2,buoy.matrix);
-        if(previous!==nextGate)bodies.setColorAt(j-2,color.setHex(p.i===nextGate?lime:orange).multiplyScalar(p.i===nextGate?1.74:1.12));
+        const sensor=sprint&&p.i%3===1
+        if(previous!==nextGate)bodies.setColorAt(j-2,color.setHex(sensor?0x04f9ff:p.i===nextGate?lime:orange).multiplyScalar(p.i===nextGate?1.74:1.12));
+        if(sensor){
+          for(const a of [0,.36]){
+            buoy.position.y=h+1.68+.94*Math.sin(3.7*t)+a
+            buoy.updateMatrix();collars.setMatrixAt(ring++,buoy.matrix)
+          }
+        }
       }
       buoy.position.y+=.045;
       buoy.rotation.set(-slopeZ,t*.27+j,slopeX,'ZXY');
@@ -312,6 +324,7 @@ export function buildCourse(scene,gates) {
       buoy.updateMatrix();
       corners.setMatrixAt(j,buoy.matrix);
     }
+    if(sprint)collars.instanceMatrix.needsUpdate=true;
     for(const m of [sleeves,bodies,guides,corners,foam])m.instanceMatrix.needsUpdate=true;
   }
   update(0,-1);

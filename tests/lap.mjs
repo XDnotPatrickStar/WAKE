@@ -2,7 +2,7 @@
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-import {gates,track,N,dist,wrap,clamp} from '../src/sim.js'
+import {gates,track,N,dist,wrap,clamp,setReverse} from '../src/sim.js'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
 try{
@@ -18,7 +18,10 @@ try{
   else await page.keyboard.up(k)
  }
  const time=process.argv.includes('time')
- if(time)await page.keyboard.press('ArrowDown')
+ if(process.argv.includes('reverse')){setReverse(true);await page.keyboard.press('v')}
+ if(process.argv.includes('sunset'))await page.keyboard.press('t')
+ const trap=process.argv.includes('trap')
+ if(time||trap)await page.keyboard.press('ArrowDown')
  if(trap)await page.keyboard.press('ArrowDown')
  await page.keyboard.press('Enter')
  await change('w',true)
@@ -43,14 +46,16 @@ try{
   await change('d',adjust>.059)
   await change('a',adjust<-.059)
   await change('w',Math.abs(err)<.71||a.speed<21)
+  await change('Shift',process.argv.includes('jet')&&a.speed>29&&Math.abs(err)<.23&&(!trap||(u%3===1||d<32&&u%3===0)))
+  if(a.elapsed>2.2&&!keys.shot){keys.shot=true;await page.screenshot({path:'tests/real-boost.jpg',quality:90})}
   if(d>segment*1.4||a.elapsed-(marks.at(-1)||0)>7.5){
    console.log('RESET',u);miss++;await page.keyboard.press('r');marks.push(a.elapsed+2)
   }
   await page.waitForTimeout(56)
  }
  console.log('lap metrics',{miss,peak:Math.max(...hist.map(i=>i.speed))*3.6,lift:hist.filter(i=>i.air>.5).length/hist.length,spray:hist.filter(i=>i.impact>.3).length/hist.length,wake:hist.filter(i=>i.wake>.05).length/hist.length,bank:Math.max(...hist.map(i=>Math.abs(i.roll)))*180/Math.PI,avgfps:hist.reduce((s,b)=>s+b.fps,0)/hist.length})
-
- await page.screenshot({path:'tests/lap-'+(time?'time':'race')+'.jpg',quality:90})
+ console.log(await page.evaluate(()=>mix()))
+ await page.screenshot({path:'tests/lap-'+(trap?'trap':time?'time':'race')+'.jpg',quality:90})
  assert.equal(await page.evaluate(()=>wake.report().phase),'done')
  assert.equal(miss,0)
 }finally{await browser.close()}

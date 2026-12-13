@@ -2,7 +2,8 @@ import * as T from 'three'
 import {gates,islands,docks,track,N,length,clamp,damp,wrap,dist,sea,boat,resetBoat,rank,aiInput,tickBoat,contacts,hitGate} from './sim.js'
 import {buildIslands} from './islands.js'
 import {buildLife,moorings} from './life.js'
-import {swell,setSwell} from './sim.js'
+import {swell,setSwell,setReverse} from './sim.js'
+import {createRadio,stations} from './radio.js'
 import {createCraft} from './craft.js'
 import {createEffects} from './effects.js'
 import {buildSea} from './sea.js'
@@ -12,7 +13,48 @@ const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll
 const testing=location.search.includes('test')
 function read(k,d){try{return JSON.parse(localStorage.getItem('wake.'+k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem('wake.'+k,JSON.stringify(v))}catch{}}
-const opt={vol:.65,quality:3,level:1,view:0,shake:1,mute:false,...read('prefs',{})}
+const opt={vol:.65,quality:3,level:1,view:0,shake:1,mute:false,station:0,music:.76,reverse:false,sunset:false,classic:0,...read('prefs',{})}
+const radio=createRadio()
+radio.tune(opt.station)
+let lastTune='',popupUntil=0,unlocked=false
+function unlockSound(){
+ fx.unlock()
+ radio.unlock(fx.mixer)
+ unlocked=true
+}
+function mixLevels(){
+ const master=opt.mute?0:opt.vol
+ fx.setVolume(master*(opt.station<0?1:1-.32*opt.music))
+ radio.volume(master*opt.music)
+}
+function cycleRadio(skip=false){
+ unlockSound()
+ if(skip&&opt.station>=0)radio.next()
+ else{
+  opt.station=opt.station===stations.length-1?-1:opt.station+1
+  radio.tune(opt.station);mixLevels();save('prefs',opt)
+ }
+ lastTune=''
+}
+function broadcast(){
+ radio.update(phase,boats[0]?.boost||0)
+ const {index,track}=radio.info(),s=stations[index]
+ const key=[index,track,opt.mute,opt.music,unlocked,phase].join('/')
+ const bar=$('#radio')
+ if(lastTune!==key){
+  lastTune=key;popupUntil=performance.now()+3400
+  const silent=opt.mute||!opt.vol||!opt.music||!s
+  $('#station b').textContent=s?s.name+'  /  '+s.fm:'电台已关闭'
+  $('#station small').textContent=!s?'按 B 打开':silent?'静音':!unlocked?'开始游戏后播放':s.tracks[track]+'  ·  '+s.genre
+  bar.classList.toggle('off',!!silent||!unlocked)
+  bar.classList.toggle('driving',phase!=='menu')
+  bar.hidden=phase==='pause'||phase==='done'
+  $('#skip').hidden=!s
+ }
+ bar.classList.toggle('quiet',phase!=='menu'&&(performance.now()>popupUntil||!s||phase==='count'))
+}
+$('#station').onclick=()=>cycleRadio()
+$('#skip').onclick=()=>cycleRadio(true)
 function clock(s){
  const ms=Math.round(s*1000)
  return [Math.floor(ms/60000),Math.floor(ms/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
@@ -34,7 +76,16 @@ const ocean=buildSea(scene,renderer,sun)
 buildIslands(scene,islands,docks)
 const living=buildLife(scene)
 docks.push(...moorings)
-const course=buildCourse(scene,gates),models=Array.from({length:6},(_,i)=>createCraft(i))
+const courses=[buildCourse(scene,gates)]
+let course=courses[0]
+function prepareCourse(){
+ course.group.visible=false
+ setReverse(opt.reverse)
+ const index=Number(opt.reverse)
+ course=courses[index]??(courses[index]=buildCourse(scene,gates))
+ course.group.visible=false
+}
+const models=Array.from({length:6},(_,i)=>createCraft(i))
 scene.add(...models)
 const fx=createEffects(scene,camera)
 let quality=2,scale=1
@@ -46,7 +97,8 @@ function resize(){
 }
 function prefs(){
  quality=opt.quality===3?2:opt.quality;scale=1
- fx.setVolume(opt.mute?0:opt.vol)
+ mixLevels()
+ ocean.setSunset(opt.sunset)
  $('#muted').style.display=opt.mute||!opt.vol?'':'none'
  save('prefs',opt);resize()
 }
@@ -58,15 +110,39 @@ let looking=false,orbit=0,rise=0,wavePreset=1
 $('#world').onpointerdown=e=>{if(phase==='run'){looking=true;$('#world').setPointerCapture(e.pointerId)}}
 $('#world').onpointermove=e=>{if(looking){orbit=wrap(orbit-e.movementX*.007);rise=clamp(rise+e.movementY*.016,-1.10,4)}}
 $('#world').onlostpointercapture=()=>looking=false
-let best=read('best',{}),bestLap=best.time||0,ghostData=[],ghostSamples=[],ghost=null
+let best={},bestLap=0,ghostData=[],ghostSamples=[],ghost=null
+let scoring=[],peak=0,perfect=0,boostTime=0,finalKey=''
+const isTrap=i=>i%3===1
+const trapAvg=()=>scoring.length?scoring.reduce((a,b)=>a+b,0)/scoring.length:0
+function recordKey(m){
+ return (opt.classic&&m!=='trap'?'':'jet.')+(opt.reverse?'rev.':'')
+}
+function routeOptions(){
+ $('#direction b').textContent=opt.reverse?'反向环岛':'正向环岛'
+ $('#sunset b').textContent=opt.sunset?'金色日落':'晴朗正午'
+ $('#direction').classList.toggle('on',opt.reverse)
+ $('#sunset').classList.toggle('on',opt.sunset)
+ $('#direction').disabled=modes[select]==='free'
+}
+function switchRoute(sky){
+ if(phase!=='menu'||dialog||(!sky&&modes[select]==='free'))return
+ if(sky){opt.sunset=!opt.sunset;ocean.setSunset(opt.sunset)}
+ else opt.reverse=!opt.reverse
+ save('prefs',opt);choose(select);fx.cue('select')
+}
+$('#direction').onclick=()=>switchRoute(false)
+$('#sunset').onclick=()=>switchRoute(true)
 let splits=[],statusUntil=0,actionText='',releaseAt=0
 function show(id,v){$('#'+id).hidden=!v}
-const modes=['race','time','free'],names=['AI 竞速','计时赛','自由驾驶'],km=(length/1000).toFixed(2)+' KM'
+$('#modes').insertBefore($('[data-mode=trap]'),$('[data-mode=free]'))
+const modes=all('nav button').map(b=>b.dataset.mode),km=(length/1000).toFixed(2)+' KM'
 function choose(i){
- select=(i+3)%3
+ select=(i+modes.length)%modes.length
  all('nav button').forEach((b,j)=>b.classList.toggle('active',j===select))
- $('#desc').textContent=['6 艇同场　 /　2 圈　 /　'+km+' 每圈','单圈挑战　 /　'+km+'　 /　个人最佳幽灵','自由探索珊瑚湾　 /　不限时'][select]
- $('#menuBest').textContent=select===1&&best.time?'最佳单圈　'+clock(best.time):select===0&&best.race?'最佳名次　P'+best.race:''
+ const m=modes[select],r=read(recordKey(m)+'best',{})
+ $('#desc').textContent=['6 艇同场　 /　2 圈　 /　'+km+' 每圈','单圈挑战　 /　'+km+'　 /　个人最佳幽灵','单圈 8 道测速门　 /　比拼过门平均时速','自由探索珊瑚湾　 /　不限时'][select]
+ $('#menuBest').textContent=m==='time'&&r.time?'最佳单圈　'+clock(r.time):m==='race'&&r.race?'最佳名次　P'+r.race:m==='trap'&&r.trap?'最佳均速　'+r.trap.toFixed(1)+' KM/H':''
+ routeOptions()
 }
 function volume(){
  opt.mute=!opt.mute;prefs();fx.unlock();fx.cue('select')
@@ -84,11 +160,15 @@ function home(){
  choose(select);syncModels()
 }
 function start(m){
- mode=m;choose(modes.indexOf(m));t=0;phase=m==='free'?'run':'count';count=3.12
+ mode=m;choose(modes.indexOf(m));prepareCourse();t=0;phase=m==='free'?'run':'count';count=3.12
+ finalKey=recordKey(m);best=read(finalKey+'best',{});bestLap=0
+ scoring=[];peak=perfect=boostTime=0
+ const classic=!!opt.classic&&m!=='trap'
+ $('#hud').classList.toggle('jet',!classic);show('charge',!classic)
  elapsed=0;lastLap=0;lapTime=0;place=m==='race'?6:1;tipUntil=-1;forceCam=true;crashTime=-1;kick=0;camRoll=0;camHeight=0;smSpeed=0
- keys.clear();dialog='';boats=Array.from({length:m==='race'?6:1},(_,i)=>boat(i,m==='race'))
- boats[0].roam=m==='free';setSwell(1);wavePreset=1;orbit=rise=0;looking=false;acc=0;syncModels();fx.unlock();fx.cue('select')
- ghostData=m==='time'?read('ghost',[]):[];ghostSamples=[];splits=[];actionText='';statusUntil=0;releaseAt=0
+ keys.clear();dialog='';boats=Array.from({length:m==='race'?6:1},(_,i)=>boat(i,m==='race',classic))
+ boats[0].roam=m==='free';setSwell(1);wavePreset=1;orbit=rise=0;looking=false;acc=0;syncModels();unlockSound();fx.cue('select')
+ ghostData=m==='time'?read(finalKey+'ghost',[]):[];ghostSamples=[];splits=[];actionText='';statusUntil=0;releaseAt=0
  if(ghostData.length){
   if(!ghost){
    ghost=createCraft(3);scene.add(ghost)
@@ -108,13 +188,18 @@ function reset(){
 }
 function finish(){
  const prev=best.time
- if(mode==='time'&&(!prev||elapsed<prev)){best.time=elapsed;best.splits=splits;save('ghost',ghostSamples)}
+ if(mode==='time'&&(!prev||elapsed<prev)){best.time=elapsed;best.splits=splits;save(finalKey+'ghost',ghostSamples)}
  if(mode==='race'){best.race=Math.min(best.race||6,place);best.run=Math.min(best.run||Infinity,elapsed)}
- save('best',best)
+ const avg=trapAvg()
+ if(mode==='trap')best.trap=Math.max(best.trap||0,avg)
+ save(finalKey+'best',best)
  phase='done';fx.cue('finish')
- modal('finish',mode==='time'?(!prev||elapsed<prev?'个人新纪录':'计时完成'):'第 '+place+' 名',
+ const trap=mode==='trap',medal=avg>=187?'金牌':avg>=170?'银牌':avg>=145?'铜牌':'完成'
+ const summary=trap?'<p>8 门均速<b>'+avg.toFixed(1)+' KM/H</b></p><p>个人最佳<b>'+best.trap.toFixed(1)+' KM/H</b></p><p>铜 / 银 / 金<b>145　170　187 KM/H</b></p>':
  '<p>完赛时间<b>'+clock(elapsed)+'</b></p><p>最佳单圈<b>'+clock(mode==='race'?bestLap:best.time)+'</b></p>'+
- (mode==='race'?'<p>赛程<b>2 圈　 /　'+(length*.002).toFixed(2)+' KM</b></p>':prev?'<p>与上次最佳相比<b>'+((elapsed-prev)>0?'+':'')+(elapsed-prev).toFixed(3)+' s</b></p>':''),
+ (mode==='race'?'<p>赛程<b>2 圈　 /　'+(length*.002).toFixed(2)+' KM</b></p>':prev?'<p>与上次最佳相比<b>'+((elapsed-prev)>0?'+':'')+(elapsed-prev).toFixed(3)+' s</b></p>':'')
+ modal('finish',trap?'极速挑战　'+medal:mode==='time'?(!prev||elapsed<prev?'个人新纪录':'计时完成'):'第 '+place+' 名',
+ summary+'<p>最高时速<b>'+Math.round(peak)+' KM/H</b></p>'+(boats[0].classic?'':'<p>冲刺时间 / 完美过门<b>'+boostTime.toFixed(1)+' s　 /　'+perfect+' 次</b></p>'),
  [['再来一次',()=>start(mode)],['返回主菜单',home]])
 }
 function modal(kind,title,content,buttons){
@@ -133,20 +218,36 @@ function pause(){
 }
 function pauseMenu(){modal('pause','已暂停','',[['继续驾驶',resume],['重新开始',()=>start(mode)],['驾驶指南',help],['设置',options],['返回主菜单',home]])}
 function resume(){dialog='';show('modal',false);phase=previousPhase;keys.clear()}
-function back(){if(dialog==='finish')home();else if(dialog==='pause')resume();else if(phase==='pause')pauseMenu();else{dialog='';show('modal',false)}}
+function back(){if(dialog==='finish')home();else if(dialog==='pause')resume();else if(phase==='pause')pauseMenu();else{dialog='';show('modal',false);choose(select)}}
 function options(){
  const row=(label,k,vals)=>'<label>'+label+'<select data-opt="'+k+'">'+vals.map((n,i)=>'<option value="'+i+'" '+(opt[k]===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
- modal('options','设置',row('画面质量','quality',['流畅','均衡','精细','自动'])+row('AI 难度','level',['休闲','标准','挑战'])+row('追尾视角','view',['标准','近景','远景'])+row('镜头冲击','shake',['关闭','开启'])+'<label>主音量<input type="range" min="0" max="100" value="'+(opt.mute?0:Math.round(opt.vol*100))+'"></label>',[['完成',back]])
- all('select').forEach(b=>b.onchange=()=>{opt[b.dataset.opt]=Number(b.value);prefs()})
- $('#content input').oninput=e=>{opt.vol=Number(e.target.value)/100;opt.mute=false;prefs()}
+ const slider=(label,key)=>'<label>'+label+'<input data-volume="'+key+'" type="range" min="0" max="100" value="'+Math.round((opt.mute&&key==='vol'?0:opt[key])*100)+'"></label>'
+ modal('options','设置',row('画面质量','quality',['流畅','均衡','精细','自动'])+row('AI 难度','level',['休闲','标准','挑战'])+row(phase==='menu'?'动力':'动力（下局生效）','classic',['极速 + 冲刺','经典'])+row('追尾视角','view',['标准','近景','远景'])+row('镜头冲击','shake',['关闭','开启'])+row('电台','station',stations.map(s=>s.name).concat('关闭'))+slider('主音量','vol')+slider('电台音量','music'),[['完成',back]])
+ $('[data-opt="station"]').value=opt.station<0?stations.length:opt.station
+ all('select').forEach(b=>b.onchange=()=>{
+  const n=Number(b.value)
+  if(b.dataset.opt==='station'){unlockSound();opt.station=n===stations.length?-1:n;radio.tune(opt.station)}
+  else opt[b.dataset.opt]=n
+  prefs()
+ })
+ all('#content input').forEach(el=>el.oninput=()=>{
+  opt[el.dataset.volume]=Number(el.value)/100;if(el.dataset.volume==='vol')opt.mute=false
+  unlockSound();mixLevels();save('prefs',opt)
+  $('#muted').style.display=opt.mute||!opt.vol?'':'none'
+ })
 }
 function help(){modal('help','驾驶指南',
- '<p>油门 / 刹车与倒车<b>W / S　 ·　RT / LT</b></p><p>左右转向<b>A D　 ·　左摇杆</b></p><p>压弯侧滑<b>空格　 ·　X</b></p><p>复位 / 切换视角<b>R / C　 ·　Y / B</b></p><p>暂停 / 全屏 / 静音<b>Esc / F / M</b></p><p>也可以用方向键驾驶。穿过亮绿色浮标之间的水域，依次完成所有检查点。入弯前松油，横跨尾浪时注意艇身起伏。</p>',[['返回',back]])}
+ '<p>油门 / 刹车与倒车<b>W / S　 ·　RT / LT</b></p><p>左右转向<b>A D　 ·　左摇杆</b></p><p>按住冲刺 / 压弯侧滑<b>Shift / 空格　 ·　A / X</b></p><p>复位 / 切换视角<b>R / C　 ·　Y / B</b></p><p>换台或关闭 / 下一首<b>B / N　 ·　LB / RB</b></p><p>暂停 / 全屏 / 静音<b>Esc / F / M</b></p><p>主菜单切换方向 / 时段<b>V / T</b></p><p>按顺序穿过亮色浮标。高速从正中穿过、侧滑、腾空和跨越尾浪都能回能。极速挑战的青色门会记录瞬时速度，8 门均速达到 187 km/h 可获金牌。</p>',[['返回',back]])}
 all('nav button').forEach((b,i)=>{b.onpointerenter=()=>choose(i);b.onclick=()=>start(modes[i])})
 $('#sound').onclick=volume;$('#options').onclick=options;$('#fullscreen').onclick=full
 function action(code){
  if(code==='KeyF'||code==='F11')return full()
  if(code==='KeyM')return volume()
+ if(code==='KeyB'||code==='KeyN'){
+  cycleRadio(code==='KeyN')
+  if(dialog==='options')$('[data-opt="station"]').value=opt.station<0?stations.length:opt.station
+  return
+ }
  if(code==='F3'){show('fps',$('#fps').hidden);return}
  if(dialog){
   if(code==='Escape')return back()
@@ -156,6 +257,8 @@ function action(code){
   return
  }
  if(phase==='menu'){
+  if(code==='KeyV')switchRoute(false)
+  if(code==='KeyT')switchRoute(true)
   if(code==='KeyO')options()
   if(code==='KeyH')help()
   if(code==='ArrowUp'||code==='KeyW'){choose(select-1);fx.cue('select')}
@@ -175,7 +278,7 @@ addEventListener('keydown',e=>{
  if(['INPUT','SELECT'].includes(e.target.tagName)&&e.code!=='Escape')return
  if(['F3','F11','Space','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  keys.add(e.code);if(e.repeat)return
- fx.unlock();action(e.code)
+ unlockSound();action(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();if(!testing&&['count','run'].includes(phase))pause()})
@@ -185,17 +288,17 @@ function readPad(){
  if(!g){pad={};gamepadAvailable=false;return}
  gamepadAvailable=true
  const joy=g.axes[0]||0
- pad={turn:Math.sign(joy)*clamp((Math.abs(joy)-.12)/.88),throttle:g.buttons[7]?.value,brake:g.buttons[6]?.value,slide:g.buttons[2]?.pressed}
- for(const [i,code] of [[0,'Enter'],[1,dialog?'Escape':'KeyC'],[3,'KeyR'],[9,'Escape'],[12,'ArrowUp'],[13,'ArrowDown']]){
+ pad={turn:Math.sign(joy)*clamp((Math.abs(joy)-.12)/.88),throttle:g.buttons[7]?.value,brake:g.buttons[6]?.value,slide:g.buttons[2]?.pressed,boost:g.buttons[0]?.pressed}
+ for(const [i,code] of [[0,'Enter'],[1,dialog?'Escape':'KeyC'],[3,'KeyR'],[4,'KeyB'],[5,'KeyN'],[9,'Escape'],[12,'ArrowUp'],[13,'ArrowDown'],[14,'KeyV'],[15,'KeyT']]){
  const v=g.buttons[i]?.pressed;if(v&&!prevPad[i])action(code);prevPad[i]=v
  }
 }
 function input(){
  const k=(a,b)=>keys.has(a)||keys.has(b)
- return {turn:Number(k('KeyD','ArrowRight'))-Number(k('KeyA','ArrowLeft'))||pad.turn||0,throttle:k('KeyW','ArrowUp')?1:pad.throttle||0,brake:k('KeyS','ArrowDown')?1:pad.brake||0,slide:keys.has('Space')||pad.slide}
+ return {turn:Number(k('KeyD','ArrowRight'))-Number(k('KeyA','ArrowLeft'))||pad.turn||0,throttle:k('KeyW','ArrowUp')?1:pad.throttle||0,brake:k('KeyS','ArrowDown')?1:pad.brake||0,slide:keys.has('Space')||pad.slide,boost:k('ShiftLeft','ShiftRight')||pad.boost}
 }
 // Render in between 100 Hz physics ticks, including at non-integer refresh ratios.
-const motion=['x','y','z','heading','roll','pitch','steer','speed','air','throttle']
+const motion=['x','y','z','heading','roll','pitch','steer','speed','air','throttle','boost']
 const previous=Array.from({length:6},()=>({})),smooth=[]
 function interpolate(){
  smooth.length=boats.length
@@ -235,9 +338,27 @@ function simulation(dt){
   }
   const control=a.id||auto?aiInput(a,boats,opt.level):input()
   tickBoat(a,boats,control,dt,t)
+  if(!a.id){
+   peak=Math.max(peak,a.speed*3.6)
+   if(a.boost>.5)boostTime+=dt
+   a.reduceFx=!opt.shake
+  }
   if(mode==='free')continue
   if(a.finish){if(hitGate(a))a.passed++;continue}
   if(hitGate(a)){
+   const gateIndex=a.passed%N,g=gates[gateIndex]
+   const centered=Math.abs((a.x-g.x)*g.rx+(a.z-g.z)*g.rz)<g.w*.32&&a.speed>28
+   if(!a.classic){
+    if(centered){
+     a.charge=clamp(a.charge+.08)
+     if(!a.id){perfect++;if(t>=tipUntil&&a.charge<1)tip('完美过门　+8%',.65)}
+    }
+   }
+   if(mode==='trap'&&isTrap(gateIndex)){
+    const speed=a.speed*3.6
+    scoring.push(speed)
+    tip('测速 '+scoring.length+' / 8　'+Math.round(speed)+' KM/H',1.17)
+   }
    a.passed++
    if(!a.id){
     if((a.passed-1)%N===0){
@@ -255,7 +376,7 @@ function simulation(dt){
      }
     }
    }
-   if(a.passed===(mode==='time'?N:2*N)+1)a.finish=elapsed
+   if(a.passed===(mode==='race'?2*N:N)+1)a.finish=elapsed
   }
  }
  contacts(boats)
@@ -294,7 +415,7 @@ function view(dt,boats,t){
   camera.fov=39
   camera.lookAt(aim)
  }else{
-  const speed=clamp(b.speed/36),k=forceCam?1:dt
+  const speed=clamp(b.speed/(b.classic?36:46)),k=forceCam?1:dt
   camYaw+=wrap(b.heading-camYaw)*(1-Math.exp(-k*8.5))
   smSpeed=damp(smSpeed,speed,4,k);camHeight=damp(camHeight,b.y,5.1,k)
   camRoll=damp(camRoll,-b.steer*.053*speed,3.5,k)
@@ -304,18 +425,22 @@ function view(dt,boats,t){
   const yaw=camYaw+yawShake+orbit+(keys.has('KeyQ')?Math.PI:0),fx=Math.sin(yaw),fz=-Math.cos(yaw)
   let r=[6.35,4.55,8.7][opt.view]+smSpeed*.64,y=[2.95,2.03,4.45][opt.view]+smSpeed*.24
   y+=rise
+  if(!b.classic){
+   r-=.48*smSpeed-.56*b.boost
+   y-=.38*smSpeed+.11*b.boost
+  }
   if(phase==='count'){r+=count*.67;y+=count*.47}
   for(const a of islands)if(Math.hypot(b.x-r*fx-a.x,b.z-r*fz-a.z)<a.r+1)y+=2.25
   const eyex=b.x-fx*r,eyez=b.z-fz*r
   camera.position.set(eyex,Math.max(sea(eyex,eyez,t)+.39,camHeight+y+kick*Math.sin(t*44)*.095),eyez)
   aim.set(b.x+fx*5.6,camHeight*.4+.41+smSpeed*.35,b.z+fz*5.6)
-  camera.fov=[54,60,51][opt.view]+smSpeed*11
+  camera.fov=[54,60,51][opt.view]+smSpeed*(b.classic?11:15)+b.boost*(opt.shake?8.5:3)
   camera.lookAt(aim);camera.rotateZ(camRoll+yawShake)
   forceCam=false
  }
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
  const tx=Math.round(b.x*4)/4,tz=Math.round(b.z*4)/4
- sun.target.position.set(tx,0,tz);sun.position.set(tx+52,78,tz-36)
+ sun.target.position.set(tx,0,tz);sun.position.copy(sun.target.position).addScaledVector(ocean.sunDir,100)
 }
 const map=$('#map'),ctx=map.getContext('2d')
 const path=new Path2D()
@@ -353,6 +478,7 @@ function drawMap(){
   c.lineJoin='round';c.strokeStyle='#061e36aa';c.lineWidth=16;c.stroke(path)
   c.strokeStyle='#ecfeff';c.lineWidth=8;c.stroke(path)
   c.strokeStyle='#daff31';c.lineWidth=6;c.beginPath();c.moveTo(g.x-g.rx*g.w,g.z-g.rz*g.w);c.lineTo(g.x+g.rx*g.w,g.z+g.rz*g.w);c.stroke()
+  if(mode==='trap')for(let i=b.passed;i<N;i++)if(isTrap(i)){disc(gates[i].x,gates[i].z,9,'#064957');disc(gates[i].x,gates[i].z,6,'#52fff3')}
   for(const o of boats.slice(1)){disc(o.x,o.z,7,'#062541');disc(o.x,o.z,5.5,'#ff6125')}
  }
  c.restore();c.save();c.translate(225,225);c.fillStyle='#daff31';c.strokeStyle='#102434';c.lineWidth=4;c.beginPath();c.moveTo(0,-22);c.lineTo(17,18);c.lineTo(0,11);c.lineTo(-17,18);c.closePath();c.stroke();c.fill();c.restore()
@@ -363,8 +489,21 @@ function hud(){
  $('#position').innerHTML=race?'<small>排名</small><strong>'+place+'</strong>/ 6':free?'<small>珊瑚湾</small><strong>自由驾驶</strong>':'<small>计时赛</small><strong>'+Math.min(N,Math.max(0,b.passed-1))+'</strong>/ '+N
  $('#lap').innerHTML=race?'<small>圈数</small><strong>'+(b.passed>N?2:1)+'</strong>/ 2':''
  $('#watch').innerHTML='<small>'+(free?'驾驶时间':'总用时')+'</small>'+clock(elapsed)+(free?'':race?'<div>本圈　'+clock(elapsed-lastLap)+'</div>':best.time?'<div>最佳　'+clock(best.time)+'</div>':'')
+ const trap=mode==='trap',speedGate=trap&&isTrap(b.passed%N)
+ show('trapScore',trap)
+ if(trap){
+  $('#position').innerHTML='<small>测速门</small><strong>'+scoring.length+'</strong>/ 8'
+  $('#trapScore').textContent=scoring.length?'均速　'+trapAvg().toFixed(1)+' KM/H':'金牌　187 KM/H'
+ }
+ $('#target').classList.toggle('trap',speedGate)
  const v=Math.round(b.speed*3.6)
- $('#speed').textContent=v;$('#rpm').style.strokeDashoffset=100-clamp(v/130)*100
+ $('#speed').textContent=v;$('#rpm').style.strokeDashoffset=100-clamp(v/(b.classic?130:220))*100
+ $('#hud').classList.toggle('firing',b.boost>.28)
+ $('#boostGlow').style.opacity=opt.shake?b.boost:0
+ $('#charge i').style.transform='scaleX('+b.charge+')'
+ $('#charge span').textContent=Math.round(b.charge*100)+'%'
+ $('#charge strong').textContent=gamepadAvailable?'A':'SHIFT'
+ $('#charge b').textContent=b.lock>0?'冷却':b.boost>.28?'喷射中':'冲刺'
  const signal=b.wakeHit>.12?'穿越尾浪':b.air>.83?'腾空':Math.abs(b.slip)>6?'侧滑':b.brake&&b.speed<5?'倒车':''
  if(t>=statusUntil){actionText=signal;if(signal)statusUntil=t+.42}
  $('#motion').textContent=actionText
@@ -376,12 +515,12 @@ function hud(){
   const lateral=Math.abs(to)>1.26?Math.sign(to):point.x
   const x=clamp(lateral*.5+.5,.087,.913),y=clamp(.5-.5*point.y,.207,.44)
   $('#target').style.left=x*100+'%';$('#target').style.top=y*100+'%'
-  $('#target span').textContent=Math.round(d)+' M'
+  $('#target span').textContent=(speedGate?'测速  ':'')+Math.round(d)+' M'
   if((b.x-g.x)*g.fx+(b.z-g.z)*g.fz>4&&t>=tipUntil&&phase==='run')tip('错过检查点　按 R 复位',.78)
   $('#target b').style.transform='rotate('+(Math.abs(to)>1.12?(to>0?0:180):90)+'deg)'
  }
  const hint=elapsed<7||free&&(b.speed<2||elapsed<13)
- show('hints',hint);if(hint)$('#hints').textContent=gamepadAvailable?'RT 油门　 LT 刹车　 X 侧滑　 Y 复位　 B 视角':'W 油门　 S 刹车 / 倒车　 A D 转向　 空格 侧滑　 R 复位　 C 视角　 Esc 暂停'
+ show('hints',hint);if(hint)$('#hints').textContent=gamepadAvailable?'RT 油门　 LT 刹车　 X 侧滑　 Y 复位　 LB 换台　 RB 切歌':'W S 油门 / 刹车　 A D 转向　 空格 侧滑　 R 复位　 B 换台　 N 切歌　 Esc 暂停'
  if(free&&elapsed>=5)$('#hints').textContent='1 微浪　 2 标准　 3 大浪　 鼠标拖动环视　 Q 回望　 R 返回起点'
  if(free&&Math.hypot(b.x-180,b.z)>695&&t>=tipUntil)tip('接近航行边界　请转向',1)
  if(frames%2===0)drawMap()
@@ -390,7 +529,7 @@ let prev=0,acc=0,avg=0,bucket=0,slow=0,fps=0,warm=0
 function animate(ts){
  const real=prev?(ts-prev)*.001:0;prev=ts
  const dt=Math.min(real,.08)
- frames++;readPad()
+ frames++;readPad();broadcast()
  if(phase==='pause'||phase==='done'){
   fx.update(0,t,boats,false);requestAnimationFrame(animate);return
  }
@@ -398,7 +537,7 @@ function animate(ts){
  while(acc>=.01&&phase!=='done'){simulation(.01);acc-=.01}
  interpolate()
  const visualTime=Math.max(0,t+acc-.01)
- view(dt,smooth,visualTime);living(visualTime);course.update(visualTime,mode==='free'?-1:boats[0].passed%N)
+ view(dt,smooth,visualTime);living(visualTime);course.update(visualTime,mode==='free'?-1:boats[0].passed%N,mode==='trap')
  fx.update(dt,visualTime,smooth,phase==='run'||phase==='count')
  renderer.info.reset();renderer.shadowMap.needsUpdate=true
  ocean.update(camera,smooth,visualTime,fx.group,quality>0||frames%2===1)
@@ -423,5 +562,6 @@ function animate(ts){
  requestAnimationFrame(animate)
 }
 home()
+if(testing)window.mix=()=>({radio:radio.info(),opt,peak,scoring,boostTime,perfect,classic:boats[0].classic})
 if(testing)window.wake={start,home,options,help,pause,report:()=>({gpu,phase,mode,t,elapsed,place,frames,fps,quality,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,...renderer.info.render,boats:boats.map(o=>[o.passed,...[o.x,o.z,o.speed,o.air,o.wakeHit].map(v=>+v.toFixed(2))])}),get frames(){return frames},get boats(){return boats},drive(v){auto=v},step(n){for(let i=0;i<n&&phase!=='done';i++)simulation(.01)},setQuality(q){opt.quality=q;prefs()}}
 requestAnimationFrame(animate)
