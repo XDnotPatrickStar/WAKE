@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAKE / 破浪</title>
+<style>/*STYLE*/</style></head>
+<body>
+<canvas id="world"></canvas>
+<div id="menu" hidden>
+ <div id="brand"><svg viewBox="0 0 84 36"><path fill="currentColor" d="M0 1h15l7 23L38 1h14l6 22L72 1h12L62 35H48l-6-20-14 20H11z"/></svg><b>珊瑚湾</b><span></span>CORAL BAY</div>
+ <div id="actions">
+ <button id="sound" title="声音 M"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="M3 2l18 20"/></svg></button>
+ <button id="options" title="设置 O"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button>
+ <button id="fullscreen" title="全屏 F"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+ </div>
+ <main>
+ <div class="logo" aria-label="WAKE / 破浪">
+ <svg viewBox="0 0 550 108" fill="currentColor">
+ <path fill-rule="evenodd" d="M0 4h34l1 64 33-64h30l1 64 33-64h36l-59 100H73l-1-53-27 53H8z M183 4h49l7 100h-34l-.3-18h-45l-11 18h-36zm20 21-28 37h29z M272 4h34l-11 40 54-40h46l-72 50 43 50h-45l-32-41-11 41h-34z M403 4h112l-7 24h-78l-4 14h71l-7 23h-71l-4 15h79l-7 24H374z"/>
+ <path fill="var(--acid)" d="M530 4h19l-29 100h-19z"/>
+ </svg>
+ <div><strong>破 浪</strong><small>JET SKI RACING</small></div></div>
+ <nav id="modes">
+ <button data-mode="race"><svg viewBox="0 0 32 32"><path d="M5 29L10 4 M9 6q5-4 11-1t10 0l-3 14q-6 2-11-1t-9 1"/><path fill="currentColor" stroke="none" d="M10 6l5-2-1 7-6 2zm9 0 5 1-1 6-5-1zm-5 5 4 1-2 6-4-1zm9 2 5-1-1 7h-6z"/></svg><b>AI 竞速</b><small>RACE</small><i>❯</i></button>
+ <button data-mode="time"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="11"/><path d="M13 3h6m-3 0v4m7 2 3-3m-10 12 5-6"/></svg><b>计时赛</b><small>TIME TRIAL</small><i>❯</i></button>
+ <button data-mode="free"><svg viewBox="0 0 32 32"><path d="M2 14q4 4 9 0t10 0t9 0M2 21q4 4 9 0t10 0t9 0M4 8q3 2 7-1t10 0t7 1"/></svg><b>自由驾驶</b><small>FREE RIDE</small><i>❯</i></button>
+ </nav>
+ <div id="desc"></div>
+ </main>
+ <footer><div><kbd>↑</kbd><kbd>↓</kbd> 选择模式　 <kbd>ENTER</kbd> 开始　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
+</div>
+<div id="hud" hidden>
+ <div class="raceinfo"><div id="position"></div><div id="lap"></div></div>
+ <div id="watch"></div><div id="target"><span></span><b>❯</b></div>
+ <div id="notice"></div><div id="count"></div>
+ <canvas id="map" width="450" height="450"></canvas>
+ <div id="gauge"><svg viewBox="0 0 220 165"><path id="base" d="M18 148A95 95 0 1 1 202 148" pathLength="100"/><path id="rpm" d="M18 148A95 95 0 1 1 202 148" pathLength="100"/></svg><div id="speed">0</div><small>KM/H</small><span id="motion"></span></div>
+ <div id="hints"></div>
+</div>
+<div id="modal" hidden><section><div id="eyebrow"></div><h1></h1><div id="content"></div><div id="buttons"></div></section></div>
+<div id="fps" hidden></div>
+<div id="loading"><strong>WAKE <em>/</em> 破浪</strong><div>正在加载珊瑚湾</div></div>
+<script>window.onerror=(m,u,l,c,e)=>{document.querySelector('#loading').hidden=false;document.querySelector('#loading div').textContent='启动异常　'+m;console.error(e)}</script>
+<script>/*GAME*/</script></body></html>

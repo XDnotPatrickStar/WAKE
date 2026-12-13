@@ -1,0 +1,23 @@
+# Local dependencies and tooling
+node_modules/
+tools/webview2/
+tools/webview2.zip
+archival-work/
+.env
+.env.*
+*.local
+*.pfx
+*.pem
+
+# Runtime state and test captures
+/WAKE*.zip
+/WAKE*.mp4
+/tests/*
+!/tests/*.mjs
+*.WebView2/
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
