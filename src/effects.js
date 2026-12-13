@@ -700,6 +700,9 @@ function createSound() {
         [740,1108,1480].forEach((n,i)=>tone(n,n*1.02,.14,.22,i*.047,'triangle'));
         break;
       case 'use': tone(139,695,.20,.32,0,'triangle');tone(278,1112,.10,.27,.03);break;
+      case 'tideWarn':
+        [560,740,935].forEach((f,i)=>tone(f,f*1.13,.16,.18,i*.155,'triangle'));
+        break;
       case 'warn': tone(812,609,.146,.15,0,'triangle');tone(812,609,.146,.15,.16,'triangle');break;
       case 'score': tone(622,622,.11,.13);tone(932,932,.13,.23,.07);break;
       case 'hit': burst(wash,.82,.45);tone(235,60,.25,.29,0,'triangle');break;

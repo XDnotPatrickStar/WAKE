@@ -68,6 +68,93 @@ items.draw(0)
 assert.equal(items.fx.visible,false)
 console.log('Pickup exclusivity, drive, warning, shield block, slow immunity and cleanse OK')
 
+// Arrange a field along the waterfront straight with a 250 m spread.
+setMap(3);setReverse(false)
+const pack=[-130,-20,10,52,82,120].map((z,id)=>Object.assign(boat(id),{
+ x:0,z,passed:z< -76?3:z<42?2:1,vz:-45,speed:45
+}))
+const [lead,second,,,fifth,last]=pack
+items.reset(pack,2,541)
+function draws(b){
+ let n=0
+ for(let i=0;i<500;i++)if(items.roll(b)==='tide')n++
+ return n
+}
+for(const b of pack.slice(0,3))assert.equal(draws(b),0,'front half cannot roll tide')
+for(const b of pack.slice(3))assert.ok(draws(b)>100,'tide available to trailing boats')
+last.item='tide'
+assert.equal(draws(fifth),0,'no simultaneous tide pickups')
+step(1) // AI deploys and warns the player.
+assert.equal(last.uses,1)
+assert.equal(lead.warning,'tide')
+assert.ok(lead.tideWarning>1.45&&lead.tideWarning<=1.5)
+assert.ok(last.tide>2.9)
+assert.equal(draws(fifth),0)
+step(125)
+assert.equal(last.hits,0)
+lead.item='shield'
+step(30,true)
+assert.equal(lead.blocks,1)
+assert.equal(lead.slow,0)
+assert.equal(lead.warning,'')
+assert.equal(lead.tideWarning,0)
+assert.equal(last.hits,0)
+assert.ok(last.tide>1,'shield does not erase the boost')
+step(1300)
+assert.equal(draws(last),0,'15 second shared cooldown')
+step(50)
+assert.ok(draws(last)>100)
+// Once committed, never switch to a rider who had no warning.
+last.item='tide'
+step(20)
+assert.equal(lead.warning,'tide')
+lead.finish=60
+step(150)
+assert.equal(lead.slow+second.slow,0)
+assert.equal(last.hits,0)
+assert.equal(items.fields.length,0)
+items.reset(pack,2,541)
+assert.equal(items.leader(),second,'exclude finished boats')
+second.item='tide'
+items.use(second)
+step(1)
+assert.ok(second.tide>2.9&&items.fields.length===0,'a new leader cannot target itself')
+// If the field is bunched up, being sixth does not grant a tide roll.
+const grid=Array.from({length:6},(_,i)=>boat(i))
+items.reset(grid,1,628)
+assert.equal(draws(grid[0]),0)
+grid[1].passed=N
+assert.ok(draws(grid[0])>0,'account for lapped traffic')
+
+// A/B test. Same sea, controls and lines, no additional pickup rolls.
+// Simulate actual hull, wake and pump forces over the entire three seconds.
+function chase(classic,activate){
+ const boats=[146,46].map((z,id)=>Object.assign(boat(id,true,classic),{
+  x:id?2:-2,z,passed:1,vz:classic?-32:-45,speed:classic?32:45,throttle:1
+ }))
+ const [me,leader]=boats
+ items.reset(boats,1,81)
+ items.rows=[]
+ if(activate)me.item='tide'
+ for(let i=0;i<300;i++){
+  const t=i*.01+3.13
+  items.step(.01,t,activate&&i===0)
+  for(const b of boats){
+   tickBoat(b,boats,{turn:0,throttle:1,brake:0},.01,t)
+   if(hitGate(b))b.passed++
+   b.wake.add(b,t)
+  }
+  if(i%20===0)items.draw(t)
+ }
+ assert.equal(me.hits,Number(activate))
+ return me.z-leader.z
+}
+for(const classic of [false,true]){
+ const control=chase(classic,false),active=chase(classic,true)
+ console.log('Tide 3 s gap in metres',classic?'classic':'jet',control.toFixed(1),'->',active.toFixed(1))
+ assert.ok(control-active>35,'meaningful recovery at racing speed')
+}
+
 const results=[],seen=new Set()
 for(const id of maps.keys())for(const reverse of [false,true]){
  setMap(id);setReverse(reverse)

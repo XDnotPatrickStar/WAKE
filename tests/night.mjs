@@ -40,9 +40,9 @@ try{
  assert.equal(await page.evaluate(()=>wake.report().phase),'done')
  await press('Escape');await check(true,false)
  await press('g');await shot('atlas')
- assert.equal(await page.locator('#buttons svg.rating').count(),4)
- assert.deepEqual(await page.locator('#buttons svg.rating').evaluateAll(a=>a.map(svg=>svg.querySelectorAll('.filled').length)),[1,3,5,4])
- assert.equal(await page.locator('.chart img').count(),4)
+ assert.equal(await page.locator('#buttons svg.rating').count(),5)
+ assert.deepEqual(await page.locator('#buttons svg.rating').evaluateAll(a=>a.map(svg=>svg.querySelectorAll('.filled').length)),[1,3,5,4,5])
+ assert.equal(await page.locator('.chart img').count(),5)
  assert.equal(await page.locator('#sunset b').textContent(),'夜晚限定')
  await press('Escape')
  if(!process.argv.includes('quick')){

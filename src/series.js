@@ -33,7 +33,7 @@ export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
  html+='<div class="board"><div><span>'+(cup?'总榜':'本场')+'</span><span>选手</span><span>'+(cup?'本站':'完赛时间')+'</span><span>'+(cup?'积分':battle?'命中':'进度')+'</span></div>'
  order.forEach((id,i)=>{
   const d=drivers[id],p=running.findIndex(b=>b.id===id),b=boats[id]
-  html+='<div class="'+(!id?'me':'')+'"><span>P'+(i+1)+'</span><span><i style="background:'+d.color+'">'+d.num+'</i>'+d.name+'</span><span>'+
+  html+='<div class="'+(!id?'me':'')+'"><span>P'+(i+1)+'</span><span><i style="background:'+d.color+(d.color==='#282e3e'||d.color==='#8938f9'?';color:white':'')+'">'+d.num+'</i>'+d.name+'</span><span>'+
    (cup?'P'+(p+1)+'　+'+awards[p]:b.finish?clock(b.finish):'在途')+'</span><span>'+
    (cup?cup.points[id]:battle?b.hits:b.finish?'完赛':Math.max(0,b.passed-1)+' 门')+'</span></div>'
  })
@@ -64,8 +64,9 @@ import coral from './postcards/coral.jpg'
 import port from './postcards/port.jpg'
 import caldera from './postcards/caldera.jpg'
 import night from './postcards/night.jpg'
-const art=[coral,port,caldera,night]
-const stars=[1,3,5,4]
+import peaks from './postcards/peaks.jpg'
+const art=[coral,port,caldera,night,peaks]
+const stars=[1,3,5,4,5]
 export function difficulty(id){
  const n=stars[id]
  const shape='M9 1.2 11.44 6.25 17 7.03 12.96 10.92 13.93 16.5 9 13.84 4.07 16.5 5.04 10.92 1 7.03 6.56 6.25Z'
@@ -83,6 +84,7 @@ export function routeCards(reverse){
  })
 }
 const icons={
+ tide:'M3 25q6-5 13 0t13 0M3 19l3-11 7 6 3-10 4 10 7-6 2 11z',
  surge:'M3 19q5-5 9-1t9 0 9 0M3 25q5-5 9-1t9 0 9 0M5 11q6-6 11-5t11 5M11 13q5-5 10 0',
  vortex:'M16 28a12 12 0 1 1 12-12 10 10 0 1 1-10-10 8 8 0 1 1-8 8 6 6 0 1 1 6 6 4 4 0 1 1 4-4',
  shield:'M16 2L28 7v8q0 9-12 15Q4 24 4 15V7L16 2ZM10 15l4 4 8-9',
@@ -107,7 +109,7 @@ export function slotPanel(){
     icon.innerHTML='<svg viewBox="0 0 32 32"><path d="'+icons[b.item||'none']+'"/></svg>'
     if(item)slot.animate([{transform:'translateX(-8%) scale(.94)'},{transform:'translateX(0) scale(1)'}],{duration:190})
    }
-   const state=[['护盾',b.shield,'#75faff'],['超频',b.overdrive,'#e4ff58'],['减速',b.slow,'#ff6e81']].filter(a=>a[1]>0)
+   const state=[['逆潮来袭',b.tideWarning,'#ffb648'],['护盾',b.shield,'#75faff'],[b.tide?'逆潮推进':'超频',b.overdrive,b.tide?'#ffb648':'#e4ff58'],['减速',b.slow,'#ff6e81']].filter(a=>a[1]>0)
    const text=state.map(([k,v])=>k+' '+v.toFixed(1)+'s').join('　')
    if(aura.textContent!==text){aura.textContent=text;aura.style.color=state[0]?.[2]||''}
   }

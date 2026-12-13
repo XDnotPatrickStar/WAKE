@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {styleOptions, cleanStyle} from './styleKit.js';
 
 // All liveries share a single small decal sheet. Plain surfaces sample its
 // unprinted margin, so the vehicle, rider and type can be drawn in one call.
@@ -11,12 +12,13 @@ const liveries = [
   [0x9754ff, 0x401799, 0x29f3cc],
   [0xffc502, 0xe3670c, 0x00e8c9],
 ];
-let paint;
+let paint, changeBadge;
 const runningLights={value:0};
 export function setRunningLights(on){runningLights.value=on?1:0}
 const word = [380, 18, 610, 122], plate = [380, 166, 610, 154];
 const emblem = [380, 340, 302, 142], dash = [714, 344, 276, 138];
-const weave = [380, 504, 610, 492];
+const weave = [380, 504, 610, 218];
+const slash = [380, 742, 610, 112], checks = [380, 878, 610, 112];
 const badge = i => [20, 20 + 164 * i, 332, 144];
 // Match the front-end vector logotype on the machine, race kit and gantry.
 export function stampLogo(c,x,y,w,h,color='#fff',accent='#dbff28') {
@@ -51,9 +53,10 @@ function makePaint() {
     c.fillStyle = color;
     c.fillRect(tile[0]-4, tile[1]-4, tile[2]+8, tile[3]+8);
   }
-  for (let i = 0; i < numbers.length; i++) {
+  function drawBadge(i,label) {
     const [, y] = badge(i);
-    text(numbers[i], 80, y + 130, 166, 174, ink);
+    box(badge(i),'#fff');
+    text(label, 80, y + 130, 166, 174, ink);
     for (const x of [48, 63, 290, 305]) {
       c.save();
       c.translate(x, y+12);
@@ -63,6 +66,7 @@ function makePaint() {
       c.restore();
     }
   }
+  numbers.forEach((n,i)=>drawBadge(i,n));
   box(word, ink);
   stampLogo(c,404,26,562,104);
   stampLogo(c,388,184,374,106,ink,'#ff4912');
@@ -83,12 +87,43 @@ function makePaint() {
   c.fillStyle = '#ff6931';
   c.fillRect(820, 426, 76, 9);
   for (let x = 378; x < 993; x += 8) {
-    for (let y = 502; y < 999; y += 8) {
+    for (let y = 502; y < 727; y += 8) {
       c.fillStyle = (((x + y) / 8) & 1) ? '#f8f8f8' : '#c1c1c1';
       c.fillRect(x, y, 8, 8);
     }
   }
+  // Long vinyl strips use white as a tint mask for the hull accent.
+  box(slash,ink);
+  c.save();
+  c.translate(slash[0],slash[1]);
+  c.beginPath(); c.rect(-4,-4,618,120); c.clip();
+  c.fillStyle='#fff';
+  c.fill(new Path2D('M-4 -4H280L137 74H-4ZM238 49L430 -4H615V34L386 69L432 33Z'));
+  c.fillRect(0,101,610,10);
+  for(let i=0;i<9;i++) {
+    c.translate(18,0);
+    c.fill(new Path2D('M122 93L188 60H198L144 93Z'));
+  }
+  c.restore();
+  box(checks,ink);
+  c.save();
+  c.translate(checks[0],checks[1]);
+  c.beginPath(); c.rect(-4,-4,618,120); c.clip();
+  c.transform(1,0,-.16,1,0,0);
+  c.fillStyle='#fff';
+  for(let y=0;y<2;y++)for(let x=0;x<45;x++)
+    if((x+y)%2===0)c.fillRect(x*14,y*56,14,56);
+  c.restore();
   const tex = new THREE.CanvasTexture(atlas);
+  // Only the player owns the first badge. All other shells, including
+  // replays, point at fixed cells and never trigger a texture upload.
+  let label=numbers[0];
+  changeBadge = next => {
+    if(next===label)return;
+    label=next;
+    drawBadge(0,label);
+    tex.needsUpdate=true;
+  };
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map:tex, side:THREE.DoubleSide, roughness:1, metalness:1 });
@@ -125,11 +160,31 @@ const mix = (a,b,t) => a + (b-a)*t;
 
 export function createCraft(index = 0) {
   index = index % liveries.length;
-  const [red, shade, flash] = liveries[index];
+  const editable = index===0;
+  const [primary, secondary, accent] = liveries[index];
+  const slots = [];
+  function swatch(part, key, fallback) {
+    if (!editable) return fallback;
+    const slot = {part,key,offsets:[]};
+    slots.push(slot);
+    return slot;
+  }
+  // IDs rather than RGB values distinguish e.g. the orange of the helmet
+  // from the orange of the race suit, even when both have the same color.
+  const red = swatch('hull','color',primary);
+  const shade = swatch('hull','shadow',secondary);
+  const flash = swatch('hull','accent',accent);
+  const railTint = swatch('vinyl','rail',white);
+  const cowlTint = swatch('vinyl','cowl',white);
+  const logoTint = swatch('vinyl','logo',white);
+  const decals = [];
+  const kits = styleOptions.kit.map(()=>[]);
+  const helmets = styleOptions.helmet.map(()=>[]);
   const number = badge(index);
   const group = new THREE.Group();
   group.name = 'WAKE ' + numbers[index];
   const vertices = [], faces = [], uvs = [], colors = [], surfaces = [], skin = [], weights = [];
+  let drawing = faces;
   const bones = [];
   let owner = 0;
   const bone = name => {
@@ -144,9 +199,14 @@ export function createCraft(index = 0) {
     vertices.push(p[0],p[1],p[2]);
     skin.push(owner,0,0,0);
     weights.push(1,0,0,0);
-    if (!inkCache.has(color)) inkCache.set(color, new THREE.Color(color));
-    const c = inkCache.get(color);
-    colors.push(c.r,c.g,c.b);
+    if (typeof color === 'object') {
+      color.offsets.push(colors.length);
+      colors.push(1,1,1);
+    } else {
+      if (!inkCache.has(color)) inkCache.set(color, new THREE.Color(color));
+      const c = inkCache.get(color);
+      colors.push(c.r,c.g,c.b);
+    }
     surfaces.push(finish[0],finish[1],finish[2]||0);
     if (tile) uvs.push((tile[0]+tile[2]*u)/1024, 1-(tile[1]+tile[3]*(1-v))/1024);
     else uvs.push(.008,.992);
@@ -158,10 +218,19 @@ export function createCraft(index = 0) {
         point(rows[i][j], color,finish,tile, flip?1-j/(n-1):j/(n-1), i/(rows.length-1));
         if (i && (j<n-1 || wrap)) {
           const a = begin+(i-1)*n+j, b = j<n-1 ? a+1 : a+1-n;
-          faces.push(a,b,a+n,b,b+n,a+n);
+          drawing.push(a,b,a+n,b,b+n,a+n);
         }
       }
     }
+  }
+  function decal(rows,tint,tiles,flip=false,finish=lacquer) {
+    if (editable) {
+      // Keep checkers square across unevenly spaced hull stations.
+      const z0=rows[0][0][2];
+      const stations=rows[0].map(p=>Math.abs(p[2]-z0)/2.38);
+      decals.push({start:uvs.length,tiles,flip,stations,width:rows[0].length,height:rows.length});
+    }
+    grid(rows,tint,finish,tiles[0],false,flip);
   }
   // Round or squared elliptical sections about a local Y axis, with support
   // for wrapping graphics over an angular subsection of the same surface.
@@ -235,7 +304,7 @@ export function createCraft(index = 0) {
       [1.18,.529,.236,.42],[1.37,.508,.22,.323],[1.55,.47,.214,.225]
     ];
     const ridge=(r,t,k=0) => [s*(r[1]-.035*t+k), mix(r[2],r[3],t),r[0]];
-    grid(rail.map(r=>[ridge(r,0),ridge(r,.72)]),white);
+    decal([0,.72].map(t=>rail.map(r=>ridge(r,t))),railTint,[null,slash,checks,null]);
     grid(rail.map(r=>[ridge(r,.72),ridge(r,1)]),red,[.25,.15,2.1]);
     grid(rail.map(r=>[ridge(r,1),ridge(r,1,-.047)]),red);
     grid(rail.map(r=>[ridge(r,1,-.047),ridge(r,0,-.068)]),carbon,rubber);
@@ -249,9 +318,10 @@ export function createCraft(index = 0) {
       for (let k=0;k<scheme.length;k++) {
         const strip=profile.map(([z,w,lo,hi])=>[k,k+1].map(i=>[s*w*sections[i][0],mix(lo,hi,sections[i][1]),z]));
         if (sponsor && k===2) {
-          grid(strip.slice(0,6),scheme[k],finish);
-          grid([0,1].map(j=>strip.slice(5,8).map(r=>r[j])),white,finish,plate,false,s>0);
-          grid(strip.slice(7),scheme[k],finish);
+          const band = (from,to)=>[0,1].map(j=>strip.slice(from,to).map(r=>r[j]));
+          decal(band(0,6),railTint,[null,slash,checks,null]);
+          decal(band(5,8),logoTint,[plate,word,word,null],s>0);
+          decal(band(7),railTint,[null,slash,checks,null]);
         } else grid(strip,scheme[k],finish);
       }
     }
@@ -263,8 +333,8 @@ export function createCraft(index = 0) {
     [-.208,.261,.281,.492],[-.145,.22,.28,.43]
   ];
   const noseBands=[[0,0],[1,0],[.984,.188],[.883,.401],[.78,.488],[.743,.522],[.59,.798],[.526,.84],[.453,.937],[.332,.971],[0,1]];
-  fairing(nose,noseBands,[carbon,shade,white,white,jet,red,shade,red,carbon,black],lacquer,true);
-  grid(nose.slice(3,5).map(([z,w,lo,hi])=>[[w*.206,hi-.002,z],[0,hi+.004,z],[-w*.206,hi-.002,z]]),white,lacquer,emblem);
+  fairing(nose,noseBands,[carbon,shade,white,cowlTint,jet,red,shade,red,carbon,black],lacquer,true);
+  decal(nose.slice(3,5).map(([z,w,lo,hi])=>[[w*.206,hi-.002,z],[0,hi+.004,z],[-w*.206,hi-.002,z]]),logoTint,[emblem,emblem,emblem,null]);
   for (const s of [-1,1]) {
     // LED running lights behind a dark, tapered intake, and cut-in hood.
     const wing=(r,t,dy=0)=>[s*mix(.743,.59,t)*r[1],mix(r[2],r[3],mix(.522,.798,t))+.006+dy,r[0]];
@@ -290,7 +360,7 @@ export function createCraft(index = 0) {
   fairing([[-.443,.244,.296,.644],[-.224,.215,.266,.66],[.08,.193,.259,.59],[.38,.216,.246,.584],
     [.65,.255,.232,.631],[.9,.281,.223,.652],[1.085,.257,.22,.567],[1.264,.189,.22,.402],[1.338,.1,.22,.235]],
     [[0,0],[.84,0],[.92,.22],[1,.49],[.974,.61],[.96,.669],[.902,.917],[.826,1],[0,1]],
-    [carbon,carbon,black,shade,red,white,carbon,carbon]);
+    [carbon,carbon,black,shade,red,cowlTint,carbon,carbon]);
   fairing([[-.364,.106,.598,.717],[-.2,.164,.575,.688],[.05,.184,.548,.634],[.252,.193,.541,.619],
     [.412,.209,.539,.624],[.58,.23,.569,.675],[.735,.252,.589,.735],[.872,.266,.578,.766],
     [1.023,.233,.544,.692],[1.138,.17,.492,.568],[1.221,.104,.422,.462],[1.24,.005,.42,.426]],
@@ -312,6 +382,85 @@ export function createCraft(index = 0) {
   }
   rod([-.13,.091,1.745],[.13,.091,1.745],.023,black);
   rod([0,.013,1.534],[0,.013,1.665],.163,graphite,metal,14,.117);
+  if (editable) {
+    // Alternate bodywork is built once in hull space. Only triangles for
+    // the mounted parts enter the draw range, including in the shadow pass.
+    const running = [.24,.14,1.8];
+    const lamp = [.15,.4,2.5];
+    function panel(s,profile,x,thickness) {
+      const inner=profile.map(([z,y])=>[x*s,y,z]);
+      const outer=profile.map(([z,y])=>[(x+thickness)*s,y,z]);
+      for(const side of [inner,outer]) grid([side.slice(0,3),side.slice(3).reverse()],red);
+      for(let i=0;i<6;i++) {
+        const j=(i+1)%6;
+        grid([[inner[i],outer[i]],[inner[j],outer[j]]],i===1?flash:carbon,i===1?running:lacquer);
+      }
+    }
+    drawing=kits[1];
+    for(const s of [-1,1]) {
+      // Twin reverse-raked blades sweep outboard of the rear grab handle.
+      panel(s,[[.95,.366],[1.4,.573],[1.59,.628],[1.51,.344],[1.28,.312],[.97,.285]],.437,.047);
+      grid([[[s*.486,.311,1.066],[s*.486,.326,1.361],[s*.486,.35,1.5]],
+            [[s*.486,.379,1.066],[s*.486,.493,1.36],[s*.486,.495,1.536]]],shade);
+      grid([[[s*.488,.372,1.08],[s*.488,.432,1.385],[s*.488,.51,1.518]],
+            [[s*.488,.38,1.08],[s*.488,.505,1.364],[s*.488,.531,1.538]]],flash,running);
+      for(const z of [1.04,1.24]) rod([s*.483,.36,z],[s*.491,.36,z],.013,steel,metal);
+      rod([s*.463,.385,1.531],[s*.463,.537,1.573],.012,flash,lamp);
+      // A stepped pair of carbon winglets and color-keyed leading edges.
+      for(let i=0;i<2;i++){
+        const z=-1.27+.21*i,y=.401-.044*i;
+        const front=[s*(.455+i*.067),y,z], edge=[s*(.592+i*.053),y+.089,z+.223];
+        grid([[front,edge],[[s*(.528+i*.043),y-.016,z+.24],[s*(.603+i*.053),y+.072,z+.306]]],carbon,lacquer,weave);
+        rod(front,edge,.009,flash,running);
+      }
+    }
+    drawing=kits[2];
+    // Sealed deck box, ribbed lid, clamps, and perimeter rails.
+    rings([[.208,.37,.146,1.441],[.267,.412,.171,1.441],[.447,.412,.169,1.441],
+      [.461,.401,.165,1.441],[.463,0,0,1.441]],graphite,rubber,24,.3);
+    rings([[.401,.414,.174,1.441],[.422,.425,.179,1.441],[.468,.425,.179,1.441],
+      [.494,.389,.162,1.441],[.495,0,0,1.441]],red,lacquer,24,.3);
+    rings([[.385,.419,.178,1.441],[.404,.42,.178,1.441]],carbon,rubber,24,.3);
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++) {
+        const x=s*(.043+.071*i);
+        rod([x,.497,1.322],[x,.497,1.558],.012,shade,rubber);
+      }
+      const x=s*.306;
+      pipe([[x,.28,1.604],[x,.46,1.621],[x,.498,1.557],[x,.498,1.307],[x,.413,1.261],[x,.294,1.266]],.023,black);
+      rod([x,.323,1.626],[x,.413,1.629],.028,steel,metal,6);
+      rod([x,.398,1.633],[x,.451,1.633],.031,flash);
+      const rail=[[s*.419,.47,-1.3],[s*.524,.501,-1.127],[s*.621,.455,-.787],[s*.569,.309,-.459]];
+      pipe(rail,.024,carbon,metal);
+      rod(rail[1],rail[2],.027,flash);
+      rod([s*.581,.473,-.933],[s*.514,.383,-.926],.018,steel,metal);
+      rod([s*.453,.515,-1.26],[s*.504,.515,-1.186],.061,black,metal,12);
+      rod([s*.444,.515,-1.276],[s*.456,.515,-1.257],.049,0xfff2c3,lamp,12);
+    }
+    grid([[[-.155,.291,1.617],[.155,.291,1.617]],[[-.155,.365,1.617],[.155,.365,1.617]]],white,rubber,word);
+    drawing=kits[3];
+    // Adjustable wing with two under-slung struts, endplates and light bar.
+    for(const s of [-1,1]){
+      for(const z of [1.18,1.36]){
+        const a=[s*.39,.256,z],b=[s*.42,.539,1.48+(z-1.18)*.61];
+        rod(a,b,.026,black,metal);
+        rod([s*.41,.437,mix(a[2],b[2],.64)],b,.029,steel,metal);
+      }
+      panel(s,[[1.295,.557],[1.482,.679],[1.712,.697],[1.685,.491],[1.492,.483],[1.325,.482]],.555,.025);
+      rod([s*.568,.51,1.69],[s*.568,.672,1.708],.01,flash,lamp);
+      const stripe=z=>[[s*.335,.545+(z-1.36)*.274,z],[s*.472,.545+(z-1.36)*.274,z]];
+      grid([stripe(1.39),stripe(1.632)],flash);
+      for(let i=0;i<3;i++) {
+        const x=s*(.352+i*.046);
+        rod([x,.515,1.417],[x,.548,1.602],.009,carbon,metal);
+      }
+    }
+    const blade=[[1.357,.531],[1.426,.56],[1.632,.614],[1.664,.608],[1.65,.573],[1.397,.506],[1.357,.531]];
+    for(let i=0;i<blade.length-1;i++)grid(blade.slice(i,i+2).map(([z,y])=>[[-.555,y,z],[.555,y,z]]),i===1?red:carbon);
+    grid([[[-.216,.609,1.598],[.216,.609,1.598]],[[-.216,.567,1.447],[.216,.567,1.447]]],white,lacquer,word);
+    rod([-.464,.594,1.666],[.464,.594,1.666],.012,0xff2037,lamp);
+    drawing=faces;
+  }
   const nozzle = bone('Nozzle');
   rod([0,0,-.04],[0,0,.121],.111,carbon,metal,14,.093);
   rod([0,0,.119],[0,0,.132],.099,steel,metal,14);
@@ -331,59 +480,109 @@ export function createCraft(index = 0) {
   grid([[[-.088,-.003,.069],[.088,-.003,.069]],[[-.088,.042,.063],[.088,.042,.063]]],white,rubber,word);
 
   // RIDER
+  const fabric=swatch('suit','color',primary), piping=swatch('suit','shadow',secondary);
+  const seam=swatch('suit','accent',accent), cuff=swatch('suit','trim',white);
   const hip = bone('Hips');
   oval(0,.006,.01,.185,.131,.153,black,suit,16);
   rings([[-.022,.174,.142],[.028,.179,.146],[.095,.155,.125]],carbon,suit,18,.84);
   const chest = bone('Vest');
   const torso = [[-.014,.153,.12],[.087,.166,.126],[.22,.187,.136],[.349,.219,.137],
-    [.423,.217,.123],[.47,.167,.102],[.486,.085,.083]];
+    [.423,.199,.119],[.467,.151,.09],[.478,.081,.073]];
   rings(torso,black,suit,22,.85);
   rings([[.037,.175,.147],[.066,.181,.15],[.163,.192,.151],[.292,.222,.161],[.393,.239,.152],
-    [.445,.202,.129],[.47,.172,.115],[.478,.113,.093]],red,suit,24,.78);
+    [.445,.211,.135],[.47,.172,.115],[.485,.113,.093]],fabric,suit,24,.78);
+  rings([[.467,.145,.102],[.485,.12,.102],[.497,.091,.092],[.498,.07,.066]],carbon,suit,24,.81);
   rings([[.036,.174,.145],[.046,.186,.154],[.087,.188,.157],[.096,.187,.151]],black,suit,24,.78);
   rings([[.118,.191,.154],[.148,.196,.157]],carbon,suit,24,.78);
   for (const s of [-1,1]) {
     const a=s>0 ? .785 : PI+.785;
-    rings([[.143,.2,.159],[.235,.215,.165],[.345,.24,.161],[.433,.219,.143],[.468,.183,.128]],
+    rings([[.143,.2,.159],[.235,.215,.165],[.345,.24,.161],[.393,.245,.159],[.433,.224,.146],[.468,.184,.124]],
       carbon,suit,10,.78,null,a,a+1.57);
-    rings([[.196,.215,.166],[.238,.219,.168]],flash,[.65,.03,.8],10,.78,null,a,a+1.57);
+    rings([[.196,.215,.166],[.238,.219,.168]],seam,[.65,.03,.8],10,.78,null,a,a+1.57);
     rod([s*.149,.46,.077],[s*.185,.369,.116],.014,black);
   }
   // Rear race bib and small chest insignia. Geometry follows the vest,
   // preserving legibility through lean, hip extension and head movement.
   rings([[.174,.205,.163],[.266,.223,.168],[.352,.246,.165]],white,[.65,.03,.22],14,.78,number,-.80,.80);
   rings([[.354,.244,.164],[.416,.234,.159]],white,[.65,.03,.22],12,.78,word,-.637,.637);
-  rings([[.158,.206,.16],[.185,.214,.166]],shade,suit,10,.78,null,PI-.94,PI+.94);
+  rings([[.158,.206,.16],[.185,.214,.166]],piping,suit,10,.78,null,PI-.94,PI+.94);
   rings([[.251,.228,.167],[.36,.243,.161]],white,suit,14,.78,plate,PI-.856,PI+.856);
   rod([0,.42,0],[0,.563,-.014],.078,black,suit,14);
 
+  const shell=swatch('helmet','color',primary), crest=swatch('helmet','shadow',secondary);
+  const rim=swatch('helmet','trim',white), glint=swatch('helmet','accent',accent);
+  const tint=swatch('visor','color',0x1886a3);
   const head = bone('Helmet');
   rings([[-.153,.081,.129,-.047],[-.136,.124,.166,-.025],[-.104,.14,.171,-.019],
     [-.026,.149,.171,-.004],[.026,.15,.164],[.092,.133,.146],[.138,.096,.117],
-    [.162,.053,.064],[.168,0,0]],red,lacquer,28);
+    [.162,.053,.064],[.168,0,0]],shell,lacquer,28);
   rings([[-.154,.087,.13,-.048],[-.147,.115,.156,-.037],[-.131,.13,.17,-.026]],black,rubber,24);
-  rings([[-.124,.138,.174,-.022],[-.101,.144,.174,-.02],[-.088,.145,.173,-.017]],white,lacquer,28);
+  rings([[-.124,.138,.174,-.022],[-.101,.144,.174,-.02],[-.088,.145,.173,-.017]],rim,lacquer,28);
   rings([[-.084,.147,.176,-.016],[-.043,.154,.177,-.008],[.031,.155,.176,-.003],
     [.075,.142,.162]],black,rubber,22,.94,null,1.08,tau-1.08);
   rings([[-.071,.151,.178,-.016],[-.026,.159,.181,-.01],[.037,.156,.18,-.006],[.059,.148,.17,-.003]],
-    0x1886a3,glass,24,.93,null,1.24,tau-1.24);
+    tint,[.11,.38,.18],24,.93,null,1.24,tau-1.24);
   rings([[-.044,.156,.178,-.006],[.014,.158,.17]],white,lacquer,10,1,emblem,-.40,.40);
-  rings([[.034,.15,.167],[.041,.151,.168],[.05,.144,.162]],shade,lacquer,18,1,null,-1.02,1.02);
+  rings([[.034,.15,.167],[.041,.151,.168],[.05,.144,.162]],crest,lacquer,18,1,null,-1.02,1.02);
   for (const s of [-1,1]) {
     // Moulded shell panels and brow peak.
     const stripe = [[.064,.144,.161],[.093,.136,.15],[.139,.099,.12],[.163,.055,.068],[.169,.001,.001]];
-    for (const a of [s*.495, Math.PI+s*.495]) rings(stripe,white,lacquer,6,1,null,a-.194,a+.194);
-    grid([[[0,.078,-.156],[s*.131,.068,-.087]],[[0,.088,-.211],[s*.14,.072,-.168]]],carbon);
+    for (const a of [s*.495, Math.PI+s*.495]) rings(stripe,rim,lacquer,6,1,null,a-.194,a+.194);
+    const brim=[[[0,.078,-.156],[s*.131,.068,-.087]],[[0,.088,-.211],[s*.14,.072,-.168]],
+      [[0,.081,-.212],[s*.14,.065,-.168]],[[0,.069,-.156],[s*.13,.057,-.087]]];
+    grid(brim,carbon);
+    grid([[brim[0][1],brim[1][1]],[brim[3][1],brim[2][1]]],carbon);
     rod([s*.149,.001,.006],[s*.161,.001,.006],.036,carbon,metal,12);
     rod([s*.16,.001,.006],[s*.164,.001,.006],.022,steel,metal,6);
     rod([s*.164,.001,.006],[s*.165,.001,.006],.01,black,metal,6);
-    pipe([[s*.094,-.081,-.151],[s*.067,-.109,-.19],[s*.023,-.11,-.206]],.009,black);
-    rod([s*.03,.053,.164],[s*.093,.054,.134],.009,black);
+    pipe([[s*.092,-.081,-.144],[s*.067,-.109,-.19],[s*.021,-.11,-.202]],.009,black);
+    rod([s*.026,.053,.164],[s*.092,.054,.134],.009,black);
+    if (editable) {
+      oval(s*.067,-.109,-.19,.01,.01,.01,black,rubber,6,3);
+      rod([0,-.111,-.202],[s*.022,-.11,-.202],.009,black);
+      oval(s*.026,.053,.164,.01,.01,.01,black,rubber,6,3);
+      oval(s*.092,.054,.134,.01,.01,.01,black,rubber,6,3);
+    }
     for(let i=0;i<3;i++){
       const theta=.52+i*.167;
       const edge=(a,y)=>[s*.156*Math.sin(a),y,.177*Math.cos(a)-.003];
-      grid([[edge(theta-.092,-.036),edge(theta,-.036)],[edge(theta+.03,.009),edge(theta+.122,.009)]],i===2?flash:white);
+      grid([[edge(theta-.092,-.036),edge(theta,-.036)],[edge(theta+.03,.009),edge(theta+.122,.009)]],i===2?glint:rim);
     }
+  }
+  if (editable) {
+    // Reflective upper edge and a tinted rear strip make the visor readable
+    // from a side view or the chase camera.
+    rings([[.043,.156,.18,-.006],[.052,.153,.177,-.005]],tint,[.12,.12,.83],24,.93,null,1.24,tau-1.24);
+    rings([[-.086,.151,.178,-.019],[-.068,.153,.178,-.014]],tint,[.12,.17,.86],18,1,null,-1,1);
+    for (const s of [-1,1]) {
+      drawing=helmets[1];
+      // Split cheek guard.
+      rings([[-.096,.153,.185,-.02],[-.082,.155,.185,-.02]],glint,lacquer,24,.97,null,1.31,tau-1.31);
+      rod([s*.154,.001,.006],[s*.167,.001,.006],.029,glint,lacquer,10);
+      drawing=helmets[2];
+      // Enduro peak, vented at its base.
+      grid([[[0,.095,-.14],[s*.132,.078,-.101]],[[0,.114,-.238],[s*.147,.089,-.204]],
+        [[0,.111,-.258],[s*.143,.084,-.224]]],shell);
+      rod([0,.112,-.257],[s*.142,.084,-.223],.005,glint);
+      rod([s*.126,.078,-.104],[s*.154,.01,-.002],.01,crest);
+      drawing=helmets[3];
+      // Gloss carbon rear spoiler.
+      grid([[[0,.115,.124],[s*.109,.088,.096]],[[0,.11,.199],[s*.121,.087,.147]]],crest,lacquer,weave);
+      grid([[[0,.06,.16],[s*.109,.063,.119]],[[0,.11,.199],[s*.121,.087,.147]]],shell);
+      rod([0,.108,.199],[s*.122,.087,.147],.006,glint,[.2,.19,.56]);
+      drawing=helmets[4];
+      // Narrow raised scoop on each side of the crown.
+      grid([[[s*.052,.118,-.109],[s*.103,.091,-.1]],[[s*.039,.177,-.026],[s*.089,.154,-.022]],
+        [[s*.046,.155,.084],[s*.102,.123,.074]],[[s*.069,.094,.134],[s*.107,.089,.107]]],rim);
+      rod([s*.048,.121,-.108],[s*.038,.174,-.029],.007,glint);
+      rod([s*.039,.174,-.029],[s*.047,.155,.081],.007,glint);
+      drawing=helmets[5];
+      // Wraparound cyan pinstripe and larger circular visor lock.
+      rod([s*.161,.001,.006],[s*.17,.001,.006],.036,glint,[.24,.36,.5],16);
+      rod([s*.17,.001,.006],[s*.172,.001,.006],.023,crest,metal,12);
+      pipe([[s*.168,.016,.006],[s*.146,.022,.086],[s*.105,.024,.143],[0,.024,.177]],.005,glint);
+    }
+    drawing=faces;
   }
   const limbs = [];
   for (const s of [-1,1]) {
@@ -392,41 +591,40 @@ export function createCraft(index = 0) {
       black,suit,14);
     const out=s*PI/2;
     rings([[.039,.107,.112],[.13,.113,.117],[.241,.099,.107],[.322,.092,.094]],carbon,suit,8,1,null,out-.99,out+.99);
-    rings([[.217,.11,.112],[.245,.11,.109]],red,suit,8,1,null,out-.99,out+.99);
+    rings([[.217,.11,.112],[.245,.11,.109]],fabric,suit,8,1,null,out-.99,out+.99);
     const shin = bone('Shin ' + s);
     oval(0,.009,0,.081,.085,.09,carbon,suit);
     rings([[0,.077,.074],[.103,.076,.081],[.171,.078,.08],[.32,.052,.054],[.431,.051,.051]],black,suit,12);
-    rings([[.206,.076,.082],[.236,.073,.076]],white,suit,12);
+    rings([[.206,.076,.082],[.236,.073,.076]],cuff,suit,12);
     rings([[.26,.07,.07],[.287,.071,.071],[.409,.066,.066],[.44,.059,.059]],carbon,rubber);
-    rings([[.303,.072,.072],[.329,.07,.071]],red,rubber);
+    rings([[.303,.072,.072],[.329,.07,.071]],fabric,rubber);
     owner=0;
     const fx=s*.356;
     rings([[.268,.051,.139,.272,fx],[.274,.076,.157,.272,fx],[.306,.076,.157,.272,fx],
       [.339,.071,.137,.289,fx],[.39,.069,.092,.341,fx],[.432,.057,.068,.361,fx]],black,rubber,14,.7);
     rings([[.279,.077,.158,.272,fx],[.291,.078,.158,.272,fx]],graphite,rubber,14,.7);
-    rings([[.354,.08,.119,.307,fx],[.369,.078,.112,.317,fx]],red,rubber,14,.7);
+    rings([[.354,.08,.119,.307,fx],[.369,.078,.112,.317,fx]],fabric,rubber,14,.7);
     const arm = bone('Bicep ' + s);
-    oval(0,.01,0,.092,.098,.093,black,suit);
-    rings([[-.06,.062,.073],[-.018,.093,.1],[.054,.095,.096],[.136,.077,.077],
+    oval(0,.01,0,.086,.092,.086,black,suit);
+    rings([[-.06,.062,.073],[-.018,.09,.094],[.054,.091,.091],[.136,.077,.077],
       [.203,.069,.072],[.293,.059,.061]],carbon,suit,14);
-    rings([[-.068,.054,.065],[-.032,.092,.093],[.003,.1,.103],[.078,.096,.094],[.105,.089,.09]],
-      red,suit,14);
-    rings([[-.093,.016,.016],[-.079,.058,.057],[-.046,.088,.088],[-.01,.103,.101],[.008,.103,.106]],red,suit,14);
-    rings([[.097,.093,.094],[.155,.082,.08]],white,suit,14);
-    rings([[.156,.081,.08],[.177,.078,.078]],red,suit,14);
+    rings([[-.093,.016,.016],[-.079,.058,.057],[-.046,.09,.09],[-.01,.104,.104],[.011,.104,.107],
+      [.078,.096,.097],[.105,.089,.09]],fabric,suit,18);
+    rings([[.097,.094,.095],[.155,.082,.08]],cuff,suit,18);
+    rings([[.155,.082,.08],[.177,.078,.078]],fabric,suit,18);
     for(let i=0;i<3;i++){
       const a=out-.45+i*.32;
-      rings([[.018,.106,.11],[.078,.101,.099]],i===2?flash:white,suit,3,1,null,a,a+.144);
+      rings([[.018,.106,.11],[.078,.101,.099]],i===2?seam:cuff,suit,3,1,null,a,a+.144);
     }
     const fore = bone('Forearm ' + s);
     oval(0,.002,0,.061,.06,.061,black,suit);
     rings([[0,.057,.058],[.086,.067,.065],[.165,.056,.057],[.279,.038,.042]],black,suit,14);
     rings([[.094,.067,.066],[.13,.066,.066],[.229,.05,.048]],graphite,suit,14);
-    rings([[.188,.058,.057],[.21,.056,.055]],red,suit,14);
+    rings([[.188,.058,.057],[.21,.056,.055]],fabric,suit,14);
     rings([[.223,.057,.055],[.27,.053,.052]],black,rubber,14);
     const hand = bone('Glove ' + s);
     oval(0,0,0,.058,.049,.065,black,rubber);
-    oval(0,.025,.007,.053,.03,.058,red,rubber);
+    oval(0,.025,.007,.053,.03,.058,fabric,rubber);
     for (let i=0;i<4;i++) {
       const x=s*(i-1.5)*.023;
       rod([x,.026,-.027],[x,-.012,-.042],.012,carbon,rubber,6);
@@ -440,8 +638,12 @@ export function createCraft(index = 0) {
   geo.setAttribute('finish',new THREE.Float32BufferAttribute(surfaces,3));
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  const standardCount=faces.length;
+  for (const variant of [...kits,...helmets]) faces.push(...variant);
   geo.setIndex(faces);
   geo.computeVertexNormals();
+  // BufferGeometry now owns typed copies. Release the construction arrays.
+  for(const data of [vertices,faces,uvs,colors,surfaces,skin,weights])data.length=0;
 
   const mesh = new THREE.SkinnedMesh(geo, paint ||= makePaint());
   mesh.name = group.name + ' | RX-3';
@@ -451,6 +653,63 @@ export function createCraft(index = 0) {
   mesh.bind(new THREE.Skeleton(bones));
   mesh.boundingSphere = new THREE.Sphere(new V(0,.5,0),2.35);
   mesh.castShadow = mesh.receiveShadow = true;
+  if (editable) {
+    const indexBuffer=geo.index, colorBuffer=geo.attributes.color, uvBuffer=geo.attributes.uv;
+    for(const buffer of [indexBuffer,colorBuffer,uvBuffer])buffer.setUsage(THREE.DynamicDrawUsage);
+    let last;
+    const rgb = new THREE.Color();
+    group.userData.customize = raw => {
+      const style=cleanStyle(raw);
+      const {helmet,visor,suit,number,hull,decal,kit}=style;
+      const label=String(number).padStart(2,'0');
+      if (number!==last?.number) {
+        changeBadge(label);
+        group.name='WAKE '+label;
+        mesh.name=group.name+' | RX-3';
+      }
+      if (helmet!==last?.helmet || kit!==last?.kit) {
+        let end=standardCount;
+        for(const part of [kits[kit],helmets[helmet]]) {
+          indexBuffer.array.set(part,end);
+          end+=part.length;
+        }
+        geo.setDrawRange(0,end);
+        indexBuffer.needsUpdate=true;
+      }
+      const basePaint=styleOptions.hull[hull];
+      const scheme={
+        helmet:styleOptions.helmet[helmet], visor:styleOptions.visor[visor],
+        suit:styleOptions.suit[suit], hull:basePaint,
+        vinyl:{
+          rail:[basePaint.trim,basePaint.accent,white,basePaint.color][decal],
+          cowl:[basePaint.trim,black,basePaint.accent,basePaint.color][decal],
+          logo:decal===3?basePaint.color:white
+        }
+      };
+      for (const slot of slots) {
+        const color=scheme[slot.part][slot.key];
+        if (color===slot.last)continue;
+        slot.last=color;
+        rgb.set(color);
+        for (const offset of slot.offsets)rgb.toArray(colorBuffer.array,offset);
+        colorBuffer.needsUpdate=true;
+      }
+      if (decal!==last?.decal) {
+        for(const {start,tiles,width,height,flip,stations} of decals) {
+          const tile=tiles[decal];
+          let offset=start;
+          for(let i=0;i<height;i++)for(let j=0;j<width;j++){
+            const u=tile===checks?stations[j]:flip?1-j/(width-1):j/(width-1), v=i/(height-1);
+            uvBuffer.array[offset++]=tile?(tile[0]+tile[2]*u)/1024:.008;
+            uvBuffer.array[offset++]=tile?1-(tile[1]+tile[3]*(1-v))/1024:.992;
+          }
+        }
+        uvBuffer.needsUpdate=true;
+      }
+      last=style;
+    };
+    group.userData.customize();
+  }
   const v1 = new V(), v2 = new V(), pivot = new V(), axis = new V(), pole = new V(), seg = new V();
   const angles = new E();
   function joint(b,start,end,len) {

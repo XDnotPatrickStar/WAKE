@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import {mapId} from './sim.js'
 import {buildCity} from './city.js'
+import {buildPeaks} from './peaks.js'
 
 const { sin, cos, floor, abs, min, max, sqrt, PI, hypot } = Math
 const tau = 2 * PI
@@ -906,6 +907,7 @@ function populate(scene,o,index,mats) {
 }
 
 export function buildIslands(scene, islands, docks=[]) {
+  if(mapId===4)return buildPeaks(scene,islands,{Batch,frame,rng,tint,mix,granite})
   if(mapId===3)return buildCity(scene,islands,docks,{Batch,frame,rng,tint,mix,canvasMap})
   const mats=materials()
   if(mapId===1)mats.glass=portGlass()

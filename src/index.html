@@ -10,6 +10,7 @@
  <button id="options" title="设置 O"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button>
  <button id="fullscreen" title="全屏 F"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
  </div>
+ <button id="garageKey" title="车库 · 人物外观、艇身与性能改装 U"><strong></strong><b>改装车库</b><small></small><kbd>U</kbd></button>
  <main>
  <div class="logo" aria-label="WAKE / 破浪">
  <svg viewBox="0 0 550 108" fill="currentColor">
@@ -25,7 +26,7 @@
  <button data-mode="trap"><svg viewBox="0 0 32 32"><path d="M3 24a14 14 0 1 1 26 0M5 18h4m14 0h4M16 6v4m-9 0 3 3m6 6 8-10"/><circle cx="16" cy="20" r="2"/></svg><b>极速挑战</b><small>SPEED TRAP</small><i>❯</i></button>
  </nav>
  <div id="desc"></div>
- <div id="courseOptions"><button id="series" title="单场或四站杯赛 X"><kbd>X</kbd><b></b></button><button id="level" title="切换 AI 难度 I"><kbd>I</kbd><b></b></button><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.9 13.4A7.8 7.8 0 1 1 6.6 3.1a7.9 7.9 0 0 0 10.3 10.3Z"/><path d="M14 2v5m-2.5-2.5h5"/></svg><b></b></button></div>
+ <div id="courseOptions"><button id="series" title="单场或五站杯赛 X"><kbd>X</kbd><b></b></button><button id="level" title="切换 AI 难度 I"><kbd>I</kbd><b></b></button><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.9 13.4A7.8 7.8 0 1 1 6.6 3.1a7.9 7.9 0 0 0 10.3 10.3Z"/><path d="M14 2v5m-2.5-2.5h5"/></svg><b></b></button></div>
  </main>
  <aside id="routeSelect">
   <button class="side" id="prevMap" aria-label="上一张地图"><svg viewBox="0 0 20 32"><path d="M16 3 4 16l12 13"/></svg></button>
@@ -36,6 +37,21 @@
   <button class="side" id="nextMap" aria-label="下一张地图"><svg viewBox="0 0 20 32"><path d="M4 3l12 13L4 29"/></svg></button>
  </aside>
  <footer><div><kbd>↑</kbd><kbd>↓</kbd> 选择模式　 <kbd>←</kbd><kbd>→</kbd> 切换赛道　 <kbd>ENTER</kbd> 开始　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
+</div>
+<div id="garage" hidden>
+ <div id="turntable"></div>
+ <div id="buildPanel">
+  <div class="kicker">WAKE <em>/</em> CUSTOM WORKS</div>
+  <h2>改装车库</h2>
+  <div id="garageTabs"></div>
+  <div id="rack"></div>
+  <div id="choices"></div>
+  <div id="garageTip"></div><div id="modStats"></div>
+  <div class="saveRow"><button id="apply"><kbd>ENTER</kbd> 保存并返回</button><button id="cancel"><kbd>ESC</kbd> 取消</button></div>
+ </div>
+ <div id="buildSlots"></div>
+ <div id="studioTitle"><strong id="pilotNo"></strong><div>RX-3　<em id="rideClass"></em><small id="studioName"></small></div></div>
+ <div id="gFooter"><span><kbd>Q</kbd><kbd>E</kbd> 切换分类　 ↑ ↓ 选择　 ← → 更换</span><button id="restore"><kbd>R</kbd> 重置本页</button><span class="drag">拖动旋转　 /　 滚轮缩放</span><button id="reframe"><kbd>空格</kbd> 全景</button></div>
 </div>
 <div id="radio" hidden>
  <button id="station" title="切换电台或关闭 B">

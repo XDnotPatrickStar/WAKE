@@ -9,7 +9,8 @@ const views=[
  [[-32,16,148,84,6,59,55],[7,10,147,86,7,57,57],[-19,31,180,91,6,23,55],[-10,14,135,115,16,49,52]],
  [[-27,16,83,165,22,-65,57],[-22,32,27,180,20,-73,59],[55,9,-28,175,21,-54,67],[81,41,28,182,18,-51,66]],
  [[-7,12,191,7,24,52,61],[10,9,147,5,22,54,64],[8,28,438,150,50,71,63],[468,10,-60,333,27,-15,68]],
- [[3,12,58,-6,34,-172,66],[7,10,8,16,38,-177,66],[0,12,158,-6,34,-173,65],[0,10,-32,8,26,-198,65],[24,22,247,-10,34,-90,66],[0,31,115,8,44,-114,67],[-6,7,30,5,35,-153,75],[-1,12,44,5,39,-180,75]]
+ [[3,12,58,-6,34,-172,66],[7,10,8,16,38,-177,66],[0,12,158,-6,34,-173,65],[0,10,-32,8,26,-198,65],[24,22,247,-10,34,-90,66],[0,31,115,8,44,-114,67],[-6,7,30,5,35,-153,75],[-1,12,44,5,39,-180,75]],
+ [[0,9,105,0,33,-119,67],[0,16,182,2,19,-98,59],[8,5,79,4,26,-100,65],[-10,23,113,30,28,-62,64],[6,12,155,0,21,-109,55]]
 ]
 const src=readFileSync('src/main.js','utf8').replace('camera.updateProjectionMatrix();camera.updateMatrixWorld()',`
  if(window.pov){
@@ -25,7 +26,7 @@ const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Micr
 try{
  const page=await browser.newPage({viewport:{width:720,height:470}})
  page.on('pageerror',e=>console.error(e))
- for(const id of process.argv.includes('night')?[3]:[0,1,2,3]){
+ for(const id of process.argv.includes('peaks')?[4]:process.argv.includes('night')?[3]:[0,1,2,3,4]){
   await page.goto(pathToFileURL(resolve('tests/director.html')).href+'?test&map='+id)
   await page.waitForFunction(()=>window.wake&&wake.frames>4)
   await page.addStyleTag({content:'#menu,#radio{display:none!important}'})
@@ -34,7 +35,7 @@ try{
    await page.screenshot({path:'tests/'+name+'.jpg',quality:91})
   }
   if(id>0){
-   const anchors=id===3?[[-2,66,-.161],[1,53,-.24],[5,38,-.202],[0,81,-.18]]:id===1?[[-15,59,1.23],[-12,76,.98],[34,18,1.4]]:[[26,459,.58],[0,224,.21],[436,6,-1.9]]
+   const anchors=id===4?[[2,104,.04],[-3,118,.06],[0,149,-.13]]:id===3?[[-2,66,-.161],[1,53,-.24],[5,38,-.202],[0,81,-.18]]:id===1?[[-15,59,1.23],[-12,76,.98],[34,18,1.4]]:[[26,459,.58],[0,224,.21],[436,6,-1.9]]
    for(const [k,[x,z,yaw]] of anchors.entries()){
     await page.evaluate(([x,z,yaw])=>{window.yaw=yaw;Object.assign(wake.boats[0],{x,z,heading:yaw+.61})},[x,z,yaw])
     await shoot('title-'+id+'-'+k)
@@ -44,7 +45,7 @@ try{
    await page.evaluate(a=>window.pov=a,a)
    await shoot('view-'+id+'-'+i)
   }
-  if(id===2){
+  if(id===2||id===4){
    await page.keyboard.press('t')
    for(const [i,a] of views[id].entries()){
     await page.evaluate(a=>window.pov=a,a)

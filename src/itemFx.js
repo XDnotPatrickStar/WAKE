@@ -4,6 +4,7 @@ import {sea,clamp} from './sim.js'
 const TAU=Math.PI*2
 const cyan=new T.Color('#50f6ff'),pink=new T.Color('#ff42bf'),lime=new T.Color('#e4ff58')
 const purple=new T.Color('#c78aff'),red=new T.Color('#ff526f'),white=new T.Color(1,1,1)
+const amber=new T.Color('#ffb648'),sun=new T.Color(1.8,1.1,.33)
 const near=(p,b)=>(p.x-b.x)**2+(p.z-b.z)**2<205**2
 
 // Two-sided, bevelled enamel badge. Keep the lightning legible as it rocks on its axis.
@@ -86,7 +87,24 @@ function ribbons(){
    v(xx+w*cs*2,yy+w*3,zz+w*sn*2,white,.12)
   }
  }
- function plume(b){
+ // A broken crown closes around the leading rider over the warning period.
+ // Between its ticks the approaching gate stays visible to the chase camera.
+ function crown(b,u){
+  const {x,y,z}=b,r=2.2+4.1*(1-u)**2,phase=time*2.8+u*u*3
+  const intensity=.72-.24*Math.cos(5*TAU*u)
+  arc(x,null,z,r,.35,.25,amber,.94,0,TAU,48)
+  arc(x,y+.28,z,r,.3,.77,amber,.32)
+  for(let i=0;i<8;i++){
+   const a=phase+i*TAU/8,h=.44+.35*u,sw=i%2===0?.74:.33
+   arc(x,y+.27,z,r,.05,.18,sun,intensity,a,.61,5)
+   arc(x,y+.46,z,r,.04,.08,white,.93,a,.61,5)
+   for(const s of [-1,1]){
+    arc(x,y+h,z,r,.09,.12,amber,.96,a+.3,s*.22,3,0,sw)
+    arc(x,y+h,z,r,.03,.08,sun,.84,a+.3,s*.22,3,0,sw)
+   }
+  }
+ }
+ function plume(b,color){
   const nodes=b.wake.nodes
   if(nodes.length<2)return
   for(const sign of [-1,1]){
@@ -97,12 +115,18 @@ function ribbons(){
     const shift=sign*(.68+.065*i),xx=node.x+node.dx*shift,zz=node.z+node.dz*shift
     const yy=sea(xx,zz,time)+.37+i*.038,a=1-i/13
     if(i){
-     v(x,y,z,lime,a);v(xx,yy,zz,lime,a);v(x,y+.43,z,white,0)
-     v(x,y+.43,z,white,0);v(xx,yy,zz,lime,a);v(xx,yy+.43,zz,white,0)
+     v(x,y,z,color,a);v(xx,yy,zz,color,a);v(x,y+.43,z,white,0)
+     v(x,y+.43,z,white,0);v(xx,yy,zz,color,a);v(xx,yy+.43,zz,white,0)
+     if(b.tide){
+      const w=.45*sign
+      const ox=x+node.dx*w,oz=z+node.dz*w,px=xx+node.dx*w,pz=zz+node.dz*w
+      v(x,y,z,sun,a);v(xx,yy,zz,sun,a);v(ox,y+.07,oz,amber,.15*a)
+      v(ox,y+.07,oz,amber,.15*a);v(xx,yy,zz,sun,a);v(px,yy+.07,pz,amber,.15*a)
+     }
      const u=(time*4.2+i*.37)%1,w=.056*a
      const sx=xx+node.dx*sign*u*.58,sy=yy+u*(1-u)*2.9,sz=zz+node.dz*sign*u*.58
      v(sx-w*node.dx,sy,sz-w*node.dz,white,a)
-     v(sx+w*node.dx,sy,sz+w*node.dz,lime,a)
+     v(sx+w*node.dx,sy,sz+w*node.dz,color,a)
      v(sx+.52*node.dz,sy+.19,sz-.52*node.dx,lime,0)
     }
     x=xx;y=yy;z=zz;last=node
@@ -119,12 +143,12 @@ function ribbons(){
   geo.setDrawRange(0,count)
   mesh.visible=count>0
  }
- return {mesh,start,end,arc,shards,plume,spray}
+ return {mesh,start,end,arc,shards,plume,spray,crown}
 }
 
 export function itemEffects(scene){
  const group=new T.Group(),marker=badge(),temp=new T.Object3D()
- const {mesh,start,end,arc,shards,plume,spray}=ribbons()
+ const {mesh,start,end,arc,shards,plume,spray,crown}=ribbons()
  group.name='WAKE • item race'
  group.add(mesh,marker);scene.add(group)
  group.update=(items,t,boats)=>{
@@ -149,6 +173,11 @@ export function itemEffects(scene){
   }
   marker.count=count;marker.instanceMatrix.needsUpdate=true
   for(const f of items.fields){
+   if(f.type==='tide'){
+    const target=boats[f.target.id]??f.target
+    if(near(target,player)&&!target.shield)crown(target,f.age/f.delay)
+    continue
+   }
    if(!near(f,player))continue
    if(f.type==='vortex'){
     const {x,z,r,spin}=f
@@ -189,15 +218,29 @@ export function itemEffects(scene){
     }
    }
    if(b.overdrive){
-    plume(b)
-    for(const side of [-1,1])arc(x,y+.18,z,1.67,.31,.24,lime,.95,b.heading+side*1.46-.87,1.74,12)
+    const tint=b.tide?amber:lime
+    plume(b,tint)
+    for(const side of [-1,1]){
+     const a=b.heading+side*1.46-.87
+     arc(x,y+.18,z,1.67,.31,.24,tint,.95,a,1.74,12)
+     if(b.tide){
+      const u=(t*3.2)%1
+      arc(x,y+.18,z,1.82+u*1.25,.15,.17,sun,1-u,a,1.74,12)
+      arc(x,y+.44,z,1.53,.06,.08,sun,.91,a,1.74,12)
+     }
+    }
    }
   }
   for(const flash of items.flashes)if(near(flash,player)){
-   const {x,z}=flash,u=flash.age/.46,color=flash.color==='#ff42bf'?pink:flash.color==='#ff526f'?red:purple
+   const {x,z}=flash,u=flash.age/.46,color=flash.color==='#ff42bf'?pink:flash.color==='#ff526f'?red:flash.color==='#ffb648'?amber:purple
    const y=sea(x,z,t)
    shards(x,y+1,z,u,color)
    arc(x,y+.26,z,1+u*3,.32,.24,color,1-u)
+   if(color===amber){
+    const r=2+10*u
+    arc(x,null,z,r,1.4,1.2,amber,1-u,0,TAU,44)
+    arc(x,null,z,r-.3,.32,.95,sun,1-u,0,TAU,44)
+   }
   }
   end()
  }

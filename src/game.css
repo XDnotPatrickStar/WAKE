@@ -148,13 +148,14 @@ button svg.rating{stroke-width:1.18;stroke-linejoin:round}
 .nocturne{position:absolute;bottom:8%;left:6%;z-index:1;font-size:.78em;background:#1a103bd6;color:#f4ddff;letter-spacing:.1em;padding:.23em .63em;border-left:2px solid #ec9eff}
 #routeName b{font-size:calc(3.2 * var(--u));letter-spacing:.07em;font-style:italic}
 #routeKey{font-size:calc(1.46 * var(--u));margin:0 calc(1.75 * var(--u)) 0 calc(-2.3 * var(--u));color:white}
-#modal[data-kind=atlas] section{width:calc(148 * var(--u));padding:calc(3.5 * var(--u));background:linear-gradient(132deg,#0b3049f5,#041b2cf0);position:relative}
+#modal[data-kind=atlas] section{width:calc(154 * var(--u));padding:calc(3.5 * var(--u));background:linear-gradient(132deg,#0b3049f5,#041b2cf0);position:relative}
 #modal[data-kind=atlas] #content{position:absolute;right:calc(4 * var(--u));top:calc(9 * var(--u));font-size:calc(1.72 * var(--u))}
-#modal[data-kind=atlas] #buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(1.7 * var(--u))}
+#modal[data-kind=atlas] #buttons{grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(1.7 * var(--u))}
 #modal[data-kind=atlas] button{--mapColor:#daff31;overflow:hidden;padding:0;background:#103852;color:white;transition:transform .19s}
 #modal[data-kind=atlas] button:nth-child(2){--mapColor:#58f7ff}
 #modal[data-kind=atlas] button:nth-child(3){--mapColor:#ff9b4b}
 #modal[data-kind=atlas] button:nth-child(4){--mapColor:#e99aff}
+#modal[data-kind=atlas] button:nth-child(5){--mapColor:#ffcd6b}
 #modal[data-kind=atlas] .active{box-shadow:0 0 0 .3vh var(--mapColor);transform:translateY(-.9vh)}
 .chart{height:calc(22.6 * var(--u));position:relative;background:linear-gradient(150deg,#467c93,#035474)}
 .chart img,.chart:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -162,11 +163,11 @@ button svg.rating{stroke-width:1.18;stroke-linejoin:round}
 .chart i,.chart svg{position:absolute;z-index:1;filter:drop-shadow(0 .3vh .4vh #07243766)}
 .chart i{top:8%;left:6%;font:italic 900 calc(4.6 * var(--u)) Arial}
 .chart svg{right:2%;bottom:3%;height:calc(10.5 * var(--u))}
-.legend{padding:calc(2.05 * var(--u));display:grid;gap:.47em;border-bottom:.42vh solid var(--mapColor)}
+.legend{padding:calc(1.52 * var(--u));display:grid;gap:.47em;font-size:calc(1.91 * var(--u));border-bottom:.42vh solid var(--mapColor)}
 .legend small{color:var(--mapColor);font:700 .86em var(--font);letter-spacing:.16em}
 .legend strong{font-size:1.8em;font-style:italic;letter-spacing:.08em}
 .legend div,.legend span{font-size:.89em;letter-spacing:.04em}
-.legend span{color:#c7e2ef;font-weight:500;line-height:1.5;letter-spacing:.01em;font-size:.84em}
+.legend span{color:#c7e2ef;font-weight:500;line-height:1.5;letter-spacing:.01em;font-size:.81em}
 .legend div{display:flex;align-items:center;gap:1em;font:700 .99em var(--font);margin:.18em 0}
 .legend div .rating{width:6em}
 #supply{position:absolute;left:3.7vw;top:16.2vh}
@@ -195,3 +196,62 @@ button svg.rating{stroke-width:1.18;stroke-linejoin:round}
 .board span:last-child{text-align:right}
 .board>div.me{background:var(--acid);color:#031d33}
 .tally{font-size:.88em;color:#d5f7ff;margin-top:1em}
+
+/* Garage */
+#garageKey{position:absolute;right:4.9vw;top:13.6vh;display:flex;align-items:center;gap:.76em;padding:.58em .95em .58em .6em;background:#011b30ea;border-bottom:2px solid var(--paint);font-size:calc(1.94 * var(--u));transform:skew(-9deg)}
+#garageKey strong{display:grid;place-items:center;background:var(--paint);color:#fff;text-shadow:0 1px 4px #000b;font:bold 1.35em Arial;width:1.87em;height:1.45em}
+#garageKey small{font-weight:500;color:#b2d7e6}
+#garageKey:hover{color:var(--acid);background:#103c55}
+#garage{position:absolute;inset:0;z-index:4;background:linear-gradient(90deg,#031528 0%,#031729eb 24%,transparent 51%),linear-gradient(0deg,#02101f,transparent 19%)}
+#turntable{position:absolute;inset:0;cursor:grab;touch-action:none}
+#turntable:active{cursor:grabbing}
+#buildPanel{position:absolute;left:5.5vw;top:8.3vh;width:min(33vw,54vh);height:78vh;display:flex;flex-direction:column}
+.kicker{font:700 .93em var(--font);color:var(--acid);letter-spacing:.22em}
+#buildPanel h2{margin:.22em 0 .56em;line-height:1.27;font-size:2.75em;font-style:italic;letter-spacing:.035em}
+#garageTabs{display:flex;border-bottom:1px solid #96dbfc50;margin-bottom:1.03em}
+#garageTabs button{flex:1;letter-spacing:.13em;color:#a5c4d9;border-bottom:3px solid transparent;padding:.67em 0;font-size:1.14em}
+#garageTabs .chosen{color:var(--acid);border-color:currentColor;background:linear-gradient(0deg,#dbff3218,transparent)}
+#rack{display:grid;gap:.56em}
+#rack>div{display:grid;grid-template-columns:34% 13% 40% 13%;height:3.6em;background:#183b52b8;border-left:3px solid transparent}
+#rack .chosen{background:#25566fe0;border-color:var(--acid)}
+#rack button{display:flex;align-items:center;justify-content:center;gap:.6em;white-space:nowrap}
+#rack button:first-child{justify-content:start;padding-left:1.15em;letter-spacing:.05em;color:#d5e9f2}
+#rack .chosen button:first-child{color:var(--acid)}
+#rack button:nth-child(even){font:400 1.9em Arial;color:#b5d2e0;padding-bottom:.12em}
+#garage button:hover,#rack button:hover{background-color:#66cfee36;color:var(--acid)}
+#garage i{display:inline-block;background:linear-gradient(125deg,var(--swatch) 70%,var(--trim) 71%);width:1.22em;height:1.22em;border:1px solid #ffffff50;transform:skew(-9deg)}
+#choices{display:flex;gap:.6em;margin:1.6em 0 1em;min-height:2.5em;align-items:center;color:#d9e8f0}
+#choices button{min-height:2.8em;flex:1;background:#102e42;font-size:.88em;border:1px solid #c6e6ff2e}
+#choices button.chosen{color:var(--acid);border-color:currentColor}
+#choices.palette{padding-left:.3em;gap:.84em}
+#choices.palette button{padding:0;border:0;min-height:0;flex:none}
+#choices i{display:block;width:2.75em;height:2.75em}
+#choices button.chosen i{outline:2px solid white;outline-offset:.24em}
+#garageTip{color:#c0d9ea;line-height:1.74;font-size:.96em;font-weight:500}
+.saveRow{display:flex;gap:1em;margin-top:auto}
+.saveRow button{background:#133048;flex:1;padding:1.02em .25em;transform:skew(-8deg)}
+#garage #apply{background:var(--acid);color:#061829;flex:1.6}
+#garage #apply:hover{background:#fff}
+#apply kbd{border-color:#06233966;background:none}
+#studioTitle{position:absolute;right:5vw;top:6.6vh;display:flex;align-items:center;gap:1em;text-shadow:0 2px 5px #0004;pointer-events:none}
+#pilotNo{font:900 italic 3.85em Arial;letter-spacing:-.065em}
+#studioTitle div{letter-spacing:.08em;font-size:1.18em;border-left:2px solid var(--acid);padding-left:.87em}
+#studioTitle small{display:block;letter-spacing:.07em;color:#daecf9;margin-top:.35em;font-size:.74em;font-weight:500}
+#gFooter{position:absolute;bottom:5vh;left:5.5vw;right:5vw;display:flex;align-items:center;gap:1.8em;font-size:.9em;color:#cee6fa;font-weight:500}
+#gFooter .drag{margin-left:auto}
+#gFooter button{padding:.5em}
+#garage:not([hidden])~#radio{display:none}
+#buildSlots{position:absolute;left:42vw;top:8.4vh;display:flex;align-items:center;gap:.42em;background:#052039ab;padding:.4em .5em .4em 1em;transform:skew(-9deg)}
+#buildSlots span{font-weight:500;font-size:.87em;margin-right:.4em;color:#e0f4ff}
+#buildSlots button{font:700 1em var(--font);background:#ffffff14;padding:.41em .83em .36em}
+#garage #buildSlots .chosen{background:var(--acid);color:#04243a}
+#modStats{display:grid;grid-template-columns:1fr 1fr;gap:1.45em;margin-top:.7em;font-size:.84em;color:#c0d9ea}
+#modStats b{float:right;font-family:var(--font)}
+#modStats span{display:block;position:relative;height:.36em;background:#416177;margin-top:.66em}
+#modStats span:after{content:"";position:absolute;left:70%;top:-.18em;height:.72em;width:2px;background:white}
+#modStats em{display:block;height:100%;background:#68e7ff}
+#garageTip{min-height:3.5em}
+#garageTip,#modStats{flex-shrink:0}
+#modal[data-kind=help] section{width:calc(74 * var(--u));padding:calc(3.25 * var(--u))}
+#modal[data-kind=help] #content p{padding:.36em 0;line-height:1.48}
+#modal[data-kind=help] #content p:nth-last-child(-n+2){line-height:1.61;color:#cde7f9;font-size:.95em}

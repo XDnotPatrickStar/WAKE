@@ -3,6 +3,7 @@ export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const damp=(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+import {stock} from './tuning.js'
 import {maps,geography} from './tracks.js'
 export {maps}
 export let mapId,islands,docks,N,gates,length
@@ -209,7 +210,7 @@ function collide(b){
  if(!b.roam)for(let i=0;i<N;i++){
   const g=gates[i],x=b.x-g.x,z=b.z-g.z
   if(x*x+z*z>550)continue
-  const side=Math.sign(x*g.rx+z*g.rz),dx=x-side*g.w*g.rx,dz=z-side*g.w*g.rz
+  const side=x*g.rx+z*g.rz<0?-1:1,dx=x-side*g.w*g.rx,dz=z-side*g.w*g.rz
   const range=i?1.37:2.08,d=Math.hypot(dx,dz)
   if(d<range)push(b,dx/(d||1),dz/(d||1),range-d)
  }
@@ -234,30 +235,33 @@ const sources=[]
 export function tickBoat(b,boats,input,dt,t){
  b.impact=Math.max(0,b.impact-3.2*dt);b.crash=Math.max(0,b.crash-3*dt)
  const {turn,throttle,brake,slide}=input
+ const tune=b.tune??stock
  const v=b.speed,planing=clamp((v-4)/16),water=1-b.air,fast=!b.classic
  // Charge on flow, crossing wakes, landing, and held slides. The pump still needs water.
  const active=fast&&input.boost&&brake<.1&&b.lock<=0&&b.charge>0
  b.lock=Math.max(0,b.lock-dt)
  b.boost=damp(b.boost,active?1:0,active?14:9,dt)
  const harvest=.055+.16*clamp(b.wakeHit*7)+.12*b.air+.20*clamp(Math.abs(b.slip)/10)*(slide?1:.18)
- b.charge=clamp(b.charge+dt*(active?-.29:b.boost>.15?0:harvest))
+ b.charge=clamp(b.charge+dt*(active?-.29*tune.burn:b.boost>.15?0:harvest))
  if(b.charge<=0&&active)b.lock=1.65
  b.steer=damp(b.steer,turn,fast?(turn?10:14):(turn?8.6:11),dt)
  b.throttle=damp(b.throttle,active?1:throttle,throttle||active?(fast?11:6):10,dt);b.brake=brake
  const high=fast?clamp((v-25)/24):0
  const rate=(.76+clamp(v/9)*.88-.55*planing+.49*high)*(slide?1.34:1)
- b.yaw=damp(b.yaw,rate*b.steer*(.21+.79*water),5.6+2*water+2.9*high,dt)
+ b.yaw=damp(b.yaw,rate*tune.yaw*b.steer*(.21+.79*water),5.6+2*water+2.9*high,dt)
  b.heading+=b.yaw*dt
  const fx=Math.sin(b.heading),fz=-Math.cos(b.heading),rx=-fz,rz=fx
  let forward=b.vx*fx+b.vz*fz,slip=b.vx*rx+b.vz*rz
  // Pump thrust falls at speed. Resistive forces act in the hull's local axes.
  const motor=fast?27.5*(1-.0088*forward):15.9*(1-.012*forward)
- const jet=b.boost*clamp((63-forward)*1.9,0,24)
- const thrust=b.throttle*motor+jet-brake*(forward>1?(fast?26:17):5)
- const drag=.00535*forward*Math.abs(forward)+.063*forward+Math.tanh(forward*2)*(.48+Math.abs(b.yaw)*planing*1.6)+Math.sign(forward)*slip*slip*.019
+ const load=clamp((forward-8)/(fast?34:20))
+ const torque=tune.torque+(tune.power-tune.torque)*load
+ const jet=b.boost*clamp((tune.cap-forward)*1.9,0,24)*tune.jet
+ const thrust=b.throttle*motor*torque+jet-brake*(forward>1?(fast?26:17):5)
+ const drag=tune.drag*.00535*forward*Math.abs(forward)+.063*forward+Math.tanh(forward*2)*(.48+Math.abs(b.yaw)*planing*1.6)+Math.sign(forward)*slip*slip*.019
  forward+=dt*((thrust-drag)*water-.006*forward)
  forward=Math.max(-5.6,forward)
- slip*=Math.exp(-dt*(slide?1.8+.85*high:5.45+1.8*planing+3.5*high)*water)
+ slip*=Math.exp(-dt*(slide?1.8+.85*high:5.45+1.8*planing+3.5*high)*tune.grip*water)
  b.slip=slip;b.vx=fx*forward+rx*slip;b.vz=fz*forward+rz*slip
  b.x+=dt*b.vx;b.z+=dt*b.vz
  collide(b)
