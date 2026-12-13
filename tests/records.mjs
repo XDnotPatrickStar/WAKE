@@ -11,14 +11,14 @@ try{
  const url=pathToFileURL(resolve('dist/WAKE.html')).href
  await page.goto(url)
  await page.waitForSelector('#menu')
- assert.equal(await page.textContent('#routeName b'),'双环港')
+ assert.equal(await page.textContent('#routeName b'),'夜幕都市')
  await page.evaluate(()=>{
   localStorage.setItem('wake.best',JSON.stringify({time:52.45,race:2}))
   localStorage.setItem('wake.jet.best',JSON.stringify({time:36.79,race:3}))
   localStorage.setItem('wake.jet.rev.best',JSON.stringify({time:37.19,race:5}))
   localStorage.setItem('wake.jet.ghost','[[0,0,180,0,0,0,0,0],[0,0,175,0,0,0,0,3]]')
  })
- await page.keyboard.press('ArrowLeft')
+ await page.keyboard.press('ArrowRight')
  await page.waitForFunction(()=>document.querySelector('#routeName b').textContent==='珊瑚湾'&&document.querySelector('#loading').hidden)
  await page.reload()
  await page.waitForSelector('#menu')
@@ -41,8 +41,8 @@ try{
   if(r.phase!=='done')throw Error(mode+' failed')
   wake.home()
  },mode)
- for(let i=1;i<=2;i++){
-  if(i===2){await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>wake.report().mapId===2&&!wake.report().changing)}
+ for(let i=1;i<=3;i++){
+  if(i>1){await page.keyboard.press('ArrowRight');await page.waitForFunction(id=>wake.report().mapId===id&&!wake.report().changing,i)}
   for(let j=0;j<2;j++){
    await run('time')
    await run('trap')

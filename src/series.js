@@ -8,7 +8,10 @@ export const drivers=[
 const awards=[10,7,5,3,2,1]
 export function initSeries(first,count){
  const order=Array.from({length:count},(_,i)=>(first+i)%count)
- if(Math.random()<.5)order.splice(1,count-1,...order.slice(1).reverse())
+ for(let i=count-1;i>1;i--){
+  const j=1+Math.floor(Math.random()*i)
+  ;[order[i],order[j]]=[order[j],order[i]]
+ }
  return {order,stage:0,points:drivers.map(()=>0),places:drivers.map(()=>[])}
 }
 export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
@@ -60,14 +63,23 @@ export function trace(id,reverse=false){
 import coral from './postcards/coral.jpg'
 import port from './postcards/port.jpg'
 import caldera from './postcards/caldera.jpg'
-const art=[coral,port,caldera]
+import night from './postcards/night.jpg'
+const art=[coral,port,caldera,night]
+const stars=[1,3,5,4]
+export function difficulty(id){
+ const n=stars[id]
+ const shape='M9 1.2 11.44 6.25 17 7.03 12.96 10.92 13.93 16.5 9 13.84 4.07 16.5 5.04 10.92 1 7.03 6.56 6.25Z'
+ let row=''
+ for(let i=0;i<5;i++)row+='<path transform="translate('+i*20+' 0)" class="'+(i<n?'filled':'outline')+'" d="'+shape+'"/>'
+ return '<svg role="img" aria-label="赛道难度 '+n+' / 5 星" class="rating" viewBox="0 0 98 18"><title>赛道难度　'+n+' / 5 星</title>'+row+'</svg>'
+}
 export function routeCards(reverse){
  return maps.map(({name,en,tip,nodes},id)=>{
   const metres=nodes.reduce((s,[x,z],i)=>{
    const [a,b]=nodes[(i+1)%nodes.length];return s+Math.hypot(a-x,b-z)
   },0)
   const image=art[id]?'<img alt="" src="'+art[id]+'">':''
-  return '<div class="chart">'+image+'<i>0'+(id+1)+'</i>'+trace(id,reverse)+'</div><div class="legend"><small>'+en+'</small><strong>'+name+'</strong><div>'+(metres/1000).toFixed(2)+' KM　 /　'+['入门','进阶','极限'][id]+'</div><span>'+tip+'</span></div>'
+  return '<div class="chart">'+image+(id===3?'<small class="nocturne">夜晚限定</small>':'')+'<i>0'+(id+1)+'</i>'+trace(id,reverse)+'</div><div class="legend"><small>'+en+'</small><strong>'+name+'</strong><div>'+(metres/1000).toFixed(2)+' KM'+difficulty(id)+'</div><span>'+tip+'</span></div>'
  })
 }
 const icons={

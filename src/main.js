@@ -1,23 +1,24 @@
 import * as T from 'three'
 import {mapId,maps,setMap,setRaceSeed} from './sim.js'
 import {Items,ITEMS} from './items.js'
-import {trace,routeCards,drivers,roundReport,initSeries,slotPanel} from './series.js'
+import {trace,routeCards,difficulty,drivers,roundReport,initSeries,slotPanel} from './series.js'
 import {gates,islands,docks,track,N,length,clamp,damp,wrap,dist,sea,boat,resetBoat,rank,aiInput,tickBoat,contacts,hitGate} from './sim.js'
 import {buildIslands} from './islands.js'
 import {buildLife,moorings} from './life.js'
 import {swell,setSwell,setReverse} from './sim.js'
 import {createRadio,stations} from './radio.js'
-import {createCraft} from './craft.js'
+import {createCraft,setRunningLights} from './craft.js'
 import {createEffects} from './effects.js'
 import {buildSea} from './sea.js'
 import {buildCourse} from './course.js'
+import {createBloom} from './bloom.js'
 
 const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s))
 const testing=location.search.includes('test')
 function read(k,d){try{return JSON.parse(localStorage.getItem('wake.'+k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem('wake.'+k,JSON.stringify(v))}catch{}}
 const opt={vol:.65,quality:3,level:1,view:0,shake:1,mute:false,station:0,music:.76,reverse:false,sunset:false,classic:0,...read('prefs',{})}
-if(!testing&&!new URLSearchParams(location.search).has('map'))setMap(opt.map??1)
+if(!testing&&!new URLSearchParams(location.search).has('map'))setMap(opt.map??3)
 const radio=createRadio()
 radio.tune(opt.station)
 let lastTune='',popupUntil=0,unlocked=false
@@ -77,8 +78,10 @@ Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,near:1,far:
 sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.029;sun.shadow.bias=-.00022
 scene.add(sun,sun.target,new T.HemisphereLight(0xf2faff,0xa4daee,1.74))
 const ocean=buildSea(scene,renderer,sun)
+const bloom=createBloom(renderer)
 let living,islandsUpdate,course,courses,worldGroup,changing=false
 function mountMap(){
+ setRunningLights(mapId===3)
  worldGroup=new T.Group()
  scene.add(worldGroup)
  islandsUpdate=buildIslands(worldGroup,islands,docks)
@@ -101,6 +104,7 @@ function replaceMap(id){
    for(const v of Object.values(m))if(v?.isTexture)assets.add(v)
   }
  })
+ if(mapId===3)bloom.release()
  scene.remove(worldGroup)
  for(const a of assets)a.dispose()
  setMap(id);ocean.changeMap();mountMap();buildChart()
@@ -179,20 +183,23 @@ function routeOptions(){
  $('#direction b').textContent=opt.reverse?'反向':'正向'
  $('#level b').textContent='AI '+levelNames[opt.level]
  show('level',duo);show('series',duo)
- $('#series b').textContent=tour?'三站杯赛':'单场'
+ $('#series b').textContent=tour?'四站杯赛':'单场'
  $('#series').classList.toggle('on',tour)
  $('#trace').innerHTML=trace(mapId,opt.reverse)
  $('#routeName small').textContent='0'+(mapId+1)+' / 0'+maps.length+'   '+maps[mapId].en
  $('#routeName b').textContent=maps[mapId].name
- $('#routeName span').textContent=(length/1000).toFixed(2)+' KM　·　'+['入门','进阶','极限'][mapId]
- $('#routeSelect').style.setProperty('--mapColor',['#daff31','#58f7ff','#ff9b4b'][mapId])
- $('#sunset b').textContent=opt.sunset?'金色日落':'晴朗正午'
+ $('#routeName span').innerHTML=(length/1000).toFixed(2)+' KM'+difficulty(mapId)
+ $('#routeSelect').style.setProperty('--mapColor',['#daff31','#58f7ff','#ff9b4b','#e99aff'][mapId])
+ const locked=mapId===3
+ $('#sunset').disabled=locked
+ $('#sunset').title=locked?'夜幕都市固定夜景':'切换时段 T'
+ $('#sunset b').textContent=locked?'夜晚限定':opt.sunset?'金色日落':'晴朗正午'
  $('#direction').classList.toggle('on',opt.reverse)
- $('#sunset').classList.toggle('on',opt.sunset)
+ $('#sunset').classList.toggle('on',!locked&&opt.sunset)
  $('#direction').disabled=modes[select]==='free'
 }
 function switchRoute(sky){
- if(phase!=='menu'||dialog||(!sky&&modes[select]==='free'))return
+ if(phase!=='menu'||dialog||(sky?mapId===3:modes[select]==='free'))return
  if(sky){opt.sunset=!opt.sunset;ocean.setSunset(opt.sunset)}
  else opt.reverse=!opt.reverse
  save('prefs',opt);choose(select);fx.cue('select')
@@ -232,7 +239,7 @@ function choose(i){
  select=(i+modes.length)%modes.length
  all('nav button').forEach((b,j)=>b.classList.toggle('active',j===select))
  const m=modes[select],r=read(recordKey(m)+'best',{})
- $('#desc').textContent=tour&&multiplayer(m)?'三张地图累计积分　 /　每站两圈　 /　争夺总冠军':({battle:'6 艇混战　 /　2 圈　 /　拾取闪电，按 E 使用',race:'6 艇同场　 /　2 圈　 /　纯竞速',time:'单圈挑战　 /　个人最佳幽灵',trap:'单圈 8 道测速门　 /　比拼过门平均时速',free:'自由探索'+maps[mapId].name+'　 /　不限时'})[m]
+ $('#desc').textContent=tour&&multiplayer(m)?'四张地图累计积分　 /　每站两圈　 /　争夺总冠军':({battle:'6 艇混战　 /　2 圈　 /　拾取闪电，按 E 使用',race:'6 艇同场　 /　2 圈　 /　纯竞速',time:'单圈挑战　 /　个人最佳幽灵',trap:'单圈 8 道测速门　 /　比拼过门平均时速',free:'自由探索'+maps[mapId].name+'　 /　不限时'})[m]
  $('#menuBest').textContent=m==='time'&&r.time?'最佳单圈　'+clock(r.time):multiplayer(m)&&r.race?'最佳名次　P'+r.race:m==='trap'&&r.trap?'最佳均速　'+r.trap.toFixed(1)+' KM/H':''
  routeOptions()
 }
@@ -246,7 +253,7 @@ function syncModels(){
  course.group.visible=phase!=='menu'&&mode!=='free'
  show('menu',phase==='menu');show('hud',phase!=='menu');show('modal',false)
 }
-const anchors=[[3,116,.923],[-12,76,.91],[26,459,.54]]
+const anchors=[[3,116,.923],[-12,76,.91],[26,459,.54],[0,81,-.18]]
 function home(){
  if(cup&&cup.order[0]!==mapId){loadRound(cup.order[0],home);return}
  cup=null;items.reset();ocean.setSunset(opt.sunset)
@@ -357,7 +364,7 @@ function options(){
  })
 }
 function help(){modal('help','驾驶指南',
- '<p>油门 / 刹车与倒车<b>W / S　 ·　RT / LT</b></p><p>左右转向<b>A D　 ·　左摇杆</b></p><p>按住冲刺 / 压弯侧滑<b>Shift / 空格　 ·　A / X</b></p><p>复位 / 切换视角<b>R / C　 ·　Y / B</b></p><p>换台或关闭 / 下一首<b>B / N　 ·　LB / RB</b></p><p>暂停 / 全屏 / 静音<b>Esc / F / M</b></p><p>主菜单选图 / 方向 / 时段<b>G / V / T</b></p><p>AI 难度 / 单场或杯赛<b>I / X</b></p><p>使用道具<b>E　 ·　十字键 ↑</b></p><p>按序穿门，冲过粉色闪电拾取道具。浪涌减速附近对手，漩涡留在艇后。护盾能解除减速，超频补满能量并提速。护盾可在出现预警时使用。</p><p>杯赛跑遍三张地图，六个名次依次获得 10、7、5、3、2、1 分。三站积分最高者获胜。</p>',[['返回',back]])}
+ '<p>油门 / 刹车与倒车<b>W / S　 ·　RT / LT</b></p><p>左右转向<b>A D　 ·　左摇杆</b></p><p>按住冲刺 / 压弯侧滑<b>Shift / 空格　 ·　A / X</b></p><p>复位 / 切换视角<b>R / C　 ·　Y / B</b></p><p>换台或关闭 / 下一首<b>B / N　 ·　LB / RB</b></p><p>暂停 / 全屏 / 静音<b>Esc / F / M</b></p><p>主菜单选图 / 方向 / 时段<b>G / V / T</b></p><p>AI 难度 / 单场或杯赛<b>I / X</b></p><p>使用道具<b>E　 ·　十字键 ↑</b></p><p>按序穿门，冲过粉色闪电拾取道具。浪涌减速附近对手，漩涡留在艇后。护盾能解除减速，超频补满能量并提速。护盾可在出现预警时使用。</p><p>杯赛跑遍四张地图，六个名次依次获得 10、7、5、3、2、1 分。四站积分最高者获胜。夜幕都市只在夜间开放。</p>',[['返回',back]])}
 all('nav button').forEach((b,i)=>{b.onpointerenter=()=>choose(i);b.onclick=()=>start(modes[i])})
 $('#sound').onclick=volume;$('#options').onclick=options;$('#fullscreen').onclick=full
 function action(code){
@@ -538,12 +545,12 @@ function view(dt,boats,t){
  }
  camera.up.set(0,1,0)
  if(phase==='menu'){
-  const yaw=anchors[mapId][2]+.10*Math.sin(t*.17)
-  const r=4.85*Math.max(1,1.67/camera.aspect)
-  const offset=r*Math.min(2.2,camera.aspect)*.152
-  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===2?.95:1.24)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
-  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===2?.87:.795),b.z-Math.sin(yaw)*offset)
-  camera.fov=39
+  const yaw=anchors[mapId][2]+(mapId===3?.054:.10)*Math.sin(t*.17)
+  const r=(mapId===3?4.75:4.85)*Math.max(1,1.67/camera.aspect)
+  const offset=r*Math.min(2.2,camera.aspect)*(mapId===3?.163:.152)
+  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===3?1.04:mapId===2?.95:1.24)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
+  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===3?1.012:mapId===2?.87:.795),b.z-Math.sin(yaw)*offset)
+  camera.fov=mapId===3?43:39
   camera.lookAt(aim)
  }else{
   const speed=clamp(b.speed/(b.classic?36:46)),k=forceCam?1:dt
@@ -721,7 +728,9 @@ function animate(ts){
  fx.update(dt,visualTime,smooth,phase==='run'||phase==='count')
  renderer.info.reset();renderer.shadowMap.needsUpdate=true
  ocean.update(camera,smooth,visualTime,fx.group,quality>0||frames%2===1)
- renderer.render(scene,camera);hud()
+ if(ocean.night)bloom.render(scene,camera,quality)
+ else renderer.render(scene,camera)
+ hud()
  if(frames===2)show('loading',false)
  if(real>0&&real<.25){
   avg+=real;bucket++;warm+=real
@@ -743,5 +752,5 @@ function animate(ts){
 }
 home()
 if(testing)window.mix=()=>({radio:radio.info(),opt,peak,scoring,boostTime,perfect,classic:boats[0].classic})
-if(testing)window.wake={start,home,options,help,pause,report:()=>({gpu,phase,mode,mapId,seed,cup,changing,t,elapsed,place,frames,fps,quality,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,...renderer.info.render,boats:boats.map(o=>[o.passed,...[o.x,o.z,o.speed,o.air,o.wakeHit].map(v=>+v.toFixed(2))])}),get items(){return items},get atlas(){return {mapId,maps,gates}},get frames(){return frames},get boats(){return boats},drive(v){auto=v},step(n){for(let i=0;i<n&&phase!=='done';i++)simulation(.01)},setQuality(q){opt.quality=q;prefs()}}
+if(testing)window.wake={start,home,options,help,pause,report:()=>({gpu,phase,mode,mapId,night:ocean.night,sunset:opt.sunset,seed,cup,changing,t,elapsed,place,frames,fps,quality,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,...renderer.info.render,boats:boats.map(o=>[o.passed,...[o.x,o.z,o.speed,o.air,o.wakeHit].map(v=>+v.toFixed(2))])}),get items(){return items},get atlas(){return {mapId,maps,gates}},get frames(){return frames},get boats(){return boats},drive(v){auto=v},step(n){for(let i=0;i<n&&phase!=='done';i++)simulation(.01)},setQuality(q){opt.quality=q;prefs()}}
 requestAnimationFrame(animate)

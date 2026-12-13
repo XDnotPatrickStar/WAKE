@@ -3,11 +3,14 @@ import {bands,islands,clamp,swell,mapId,surfZones} from './sim.js'
 
 const daySun=new T.Vector3(.52,.78,-.36).normalize()
 const eveningSun=new T.Vector3(-.116,.141,-1).normalize()
-function panorama(renderer,sunDir,evening=false){
+const moon=new T.Vector3(-.085,.228,-1).normalize()
+function panorama(renderer,sunDir,evening=false,night=false){
  // Bake the cloud volume once into the sky and reflection probe.
- const cube=new T.WebGLCubeRenderTarget(768,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ // At night a linear eight-bit target would posterise the deep blue gradient.
+ const cube=new T.WebGLCubeRenderTarget(night?896:768,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+  type:night?T.HalfFloatType:T.UnsignedByteType})
  const cam=new T.CubeCamera(.1,20,cube),sky=new T.Scene()
- const mat=new T.ShaderMaterial({side:T.BackSide,defines:evening?{SUNDOWN:1}:{},uniforms:{sun:{value:sunDir}},
+ const mat=new T.ShaderMaterial({side:T.BackSide,defines:night?{MOONLIT:1}:evening?{SUNDOWN:1}:{},uniforms:{sun:{value:sunDir}},
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec3 dir;uniform vec3 sun;
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -22,9 +25,47 @@ function panorama(renderer,sunDir,evening=false){
   float a=n(p)*.56+n(p*2.12+.4)*.26+n(p*4.39)*.125+n(p*9.2)*.06+n(p*18.8)*.03;
   return clamp((a-.514-abs(h-1.3)*.34)*9.,0.,1.);
  }
+ #ifdef MOONLIT
+ // A sparse 3D lattice avoids seams at the edges of the six sky faces.
+ float stars(vec3 p){
+  vec3 cell=floor(p);
+  vec3 q=fract(p)-.25-.5*vec3(hash(cell),hash(cell+13.4),hash(cell+17.2));
+  return smoothstep(.88,.99,hash(cell+9.81))*exp(-dot(q,q)*62.);
+ }
+ vec3 nightSky(vec3 d,float y){
+  float theta=length(d-sun);
+  float city=n(d*3.6+18.);
+  vec3 band=mix(vec3(.101,.056,.25),vec3(.419,.122,.095),smoothstep(.24,.77,city));
+  vec3 col=mix(band,vec3(.034,.023,.156),smoothstep(-.015,.186,y));
+  col=mix(col,vec3(.004,.009,.072),smoothstep(.10,.46,y));
+  col=mix(col,vec3(.0015,.003,.024),smoothstep(.22,1.,y));
+  col+=smoothstep(.076,.29,y)*(stars(d*75.)*vec3(1.05,1.32,1.75)+stars(d*142.+41.)*vec3(.81,.72,.55));
+  vec3 ice=vec3(.42,.67,1.);
+  col+=ice*(.138*exp(-theta*5.)+.49*exp(-theta*26.));
+  // A mottled lunar disc with a soft edge and scattered light in its inner halo.
+  vec3 uv=(d-sun)*31.;
+  float grain=.56*n(uv*3.8)+.28*n(uv*7.)+.16*n(uv*17.);
+  float albedo=.409+.47*smoothstep(.33,.66,grain)+.058*(1.-dot(uv,uv));
+  col=mix(col,vec3(.79,.91,1.02)*albedo,1.-smoothstep(.030,.033,theta));
+  col+=ice*.16*exp(-abs(theta-.031)*72.);
+  if(y>.012){
+   // Thin clouds lit from the horizon, with a cold rim facing the moon.
+   vec3 q=vec3(d.xz*vec2(.33,.81)/max(.046,y)+vec2(8.1,2.3),21.);
+   float a=.58*n(q)+.25*n(q*2.04)+.12*n(q*4.25)+.05*n(q*9.);
+   float veil=smoothstep(.51,.713,a)*smoothstep(.016,.09,y)*(1.-smoothstep(.22,.87,y));
+   vec3 wisps=mix(band*.54,vec3(.047,.065,.168),smoothstep(.025,.26,y));
+   wisps+=ice*(.12+.27*exp(-theta*4.))*(1.-smoothstep(.54,.75,a));
+   col=mix(col,wisps,veil*.69*smoothstep(.029,.104,theta));
+  }
+  return mix(vec3(.004,.014,.051),col,smoothstep(-.15,0.,d.y));
+ }
+ #endif
  void main(){
   vec3 d=normalize(dir);
   float mu=max(0.,dot(d,sun)),y=max(.0,d.y);
+  #ifdef MOONLIT
+  vec3 col=nightSky(d,y);
+  #else
   #ifdef SUNDOWN
   // Optical depth increases rapidly near the horizon. In the anti-solar
   // direction the warm band gives way to a cooler violet afterglow.
@@ -87,6 +128,7 @@ function panorama(renderer,sunDir,evening=false){
   #else
   col+=smoothstep(.99984,.99993,mu)*vec3(1.);
   col=mix(vec3(.036,.297,.39),col,smoothstep(-.16,.0,d.y));
+  #endif
   #endif
   gl_FragColor=vec4(col,1.);
  }`})
@@ -227,7 +269,7 @@ uniform sampler2D detail,bed,reflection,shadows;
 uniform vec3 sun,fogCol;
 uniform bool dusk;
 uniform vec2 screen;
-uniform float t;
+uniform float t,screenRise;
 uniform vec4 hulls[6];
 float shore(vec2 p){return texture2D(bed,(p-vec2(180.,0.))/1024.+.5).r*127.5;}
 void main(){
@@ -256,6 +298,11 @@ void main(){
   deep*=vec3(.9,1.07,.83);
   shallow=mix(vec3(.18,.39,.29),vec3(.01,.56,.39),smoothstep(.1,2.5,dep));
  }
+ bool night=circuit==3;
+ if(night){
+  deep=mix(vec3(.003,.029,.103),vec3(.002,.009,.056),smoothstep(2.,12.,dep));
+  shallow=mix(vec3(.061,.174,.236),vec3(.004,.097,.165),smoothstep(.1,2.6,dep));
+ }
  shallow*=.68+.49*floorTex.b+smoothstep(.22,1.11,caust)*.94;
  vec3 col=mix(deep,shallow,exp(-.30*max(0.,dep-1.)/max(.43,-ray.y)));
  col*=.9+.19*dot(n,sun)+.18*crest;
@@ -278,15 +325,45 @@ void main(){
  vec2 uv=gl_FragCoord.xy/screen;
  vec2 distortion=(n.xz+vec2(0.,.08*world.y))*.127*clamp(24./d,.24,1.);
  vec2 reflectUV=vec2(1.-uv.x,uv.y)+distortion;
- vec3 refl=texture2D(reflection,clamp(reflectUV,.003,.997)).rgb;
+ vec3 trails=vec3(0.),refl;
  float fresnel=.043+.85*pow(1.-nv,4.45);
- col=mix(col*light,refl,fresnel)*occlusion;
+ if(night){
+  // Integrate the bright parts of the reflected skyline along screen vertical.
+  // Wave slopes scatter the lights sideways. Extent grows towards the camera.
+  // Filter sub-pixel capillaries before tracing into the high-contrast light strips.
+  vec2 smoothWave=-slope+(a.rg-.5)*.067+(b.gr-.5)*.024+(c.rg-.5)*.006;
+  vec3 wave=mat3(viewMatrix)*vec3(smoothWave.x,0.,smoothWave.y);
+  vec2 up=normalize(vec2(-viewMatrix[1].x,viewMatrix[1].y));
+  float extent=clamp(screenRise*cameraPosition.y/d,.012,.56);
+  float jitter=(a.g-.5)*.087+(b.r-.5)*.023;
+  reflectUV=vec2(1.-uv.x,uv.y)+vec2(wave.x*.065,wave.z*.187)*clamp(34./d,.24,1.);
+  vec2 spread=up*extent;
+  reflectUV+=spread*(.08+jitter);
+  // A small footprint at grazing angles preserves colour. Rougher fragments
+  // use prefiltered levels to keep thin window rows from sparkling on/off.
+  vec2 footprint=fwidth(reflectUV)*vec2(textureSize(reflection,0));
+  float lod=clamp(log2(max(1.,max(footprint.x,footprint.y)))-.7,0.,2.5);
+  refl=textureLod(reflection,clamp(reflectUV,.003,.997),lod).rgb;
+  for(int i=0;i<5;i++){
+   vec2 q=reflectUV+spread*(.153*float(i+1));
+   vec3 lightTap=textureLod(reflection,clamp(q,.003,.997),lod).rgb;
+   float bright=max(max(lightTap.r,lightTap.g),lightTap.b);
+   trails+=lightTap*smoothstep(.17,.77,bright)*(1.-float(i)*.113);
+  }
+  trails*=.246*(.66+.62*c.b)*smoothstep(.006,.062,extent);
+  fresnel=.146+.757*pow(1.-nv,3.32);
+ }else refl=texture2D(reflection,clamp(reflectUV,.003,.997)).rgb;
+ col=(mix(col*light,refl,fresnel)+trails)*occlusion;
  vec3 halfV=normalize(sun+eye);
  float spec=max(dot(n,halfV),0.);
  float glint=pow(spec,570.)*5.6+pow(spec,72.)*.34;
  float scatter=dot(normalize(n+vec3(c.r-.5,0.,c.g-.5)*.56),halfV);
  glint+=pow(max(0.,scatter),360.)*1.8;
- if(dusk){
+ if(night){
+  float stripe=pow(max(0.,dot(-normalize(eye.xz),normalize(sun.xz))),81.);
+  col+=vec3(.477,.709,1.)*light*(.091*glint+stripe*(.017+.175*pow(max(0.,scatter),110.)));
+  col=col/(1.+.58*col);
+ }else if(dusk){
   float shine=pow(max(0.,dot(-normalize(eye.xz),normalize(sun.xz))),49.);
   float twinkle=pow(max(0.,scatter),122.);
   col+=light*(vec3(1.,.491,.108)*glint+vec3(.86,.229,.049)*shine*(.124+twinkle*1.7));
@@ -297,9 +374,14 @@ void main(){
  vec4 fine=texture2D(detail,p*.86+.03*b.rg+t*.06);
  float mask=smoothstep(.14,1.28,froth+(a.b*.6+b.b+c.b*1.32+fine.b*1.45-2.185)*1.73-.065);
  mask*=smoothstep(.025,.33,froth);
- col=mix(col,vec3(.027,.56,.61),smoothstep(.08,.95,froth)*.25);
- col=mix(col,(dusk?vec3(.99,.814,.747):vec3(.86,.975,1.))*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
- col=mix(col,fogCol,1.-exp(-d*d*.00000361));
+ col=mix(col,night?vec3(.006,.283,.474):vec3(.027,.56,.61),smoothstep(.08,.95,froth)*.25);
+ vec3 foamColor=dusk?vec3(.99,.814,.747):vec3(.86,.975,1.);
+ if(night){
+  foamColor=vec3(.124,.349,.526)*(.67+.41*smoothstep(.028,.48,dot(n,sun)))+.082*refl;
+  mask*=.929;
+ }
+ col=mix(col,foamColor*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
+ col=mix(col,fogCol,1.-exp(-d*d*(night?.0000038025:.00000361)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`
@@ -314,14 +396,13 @@ function oceanGrid(res){
  return geom
 }
 export function buildSea(scene,renderer,sun){
- const sunDir=daySun.clone(),daylight=panorama(renderer,sunDir)
- scene.background=daylight.texture;scene.environment=daylight.texture;scene.environmentIntensity=.45
+ const sunDir=daySun.clone()
  const fill=scene.children.find(o=>o.isHemisphereLight)
- const defaults={fog:scene.fog.color.clone(),sun:sun.color.clone(),strength:sun.intensity,
+ const defaults={fog:scene.fog.color.clone(),density:scene.fog.density,sun:sun.color.clone(),strength:sun.intensity,
   sky:fill?.color.clone(),ground:fill?.groundColor.clone(),ambient:fill?.intensity}
- let evening=null,refresh=false
+ let daylight=null,evening=null,midnight=null,requestedSunset=false,sky=-1,refresh=false
  const mirror=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(800,450),wake=makeWake()
- const uniforms={t:0,dusk:false,circuit:mapId,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
+ const uniforms={t:0,dusk:false,circuit:mapId,screenRise:1,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
  sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:6},()=>new T.Vector4(2000,2000,1,0))}
  for(const k in uniforms)uniforms[k]={value:uniforms[k]}
  const material=new T.ShaderMaterial({uniforms,vertexShader:vert,fragmentShader:frag,side:T.DoubleSide})
@@ -330,24 +411,36 @@ export function buildSea(scene,renderer,sun){
  const up=new T.Vector3(),look=new T.Vector3()
  const clip=[new T.Plane(new T.Vector3(0,1,0),.21)]
  function setSunset(enabled){
-  const dusk=!!enabled
-  if(uniforms.dusk.value===dusk)return
-  if(dusk&&!evening)evening=panorama(renderer,eveningSun,true)
-  scene.background=scene.environment=(dusk?evening:daylight).texture
-  scene.environmentIntensity=dusk?.58:.45
-  scene.fog.color.set(dusk?0xffb092:defaults.fog)
-  sunDir.copy(dusk?eveningSun:daySun)
-  sun.color.set(dusk?0xffb157:defaults.sun)
-  sun.intensity=dusk?3.18:defaults.strength
+  requestedSunset=!!enabled
+  const night=mapId===3,dusk=!night&&requestedSunset
+  const mode=night?2:dusk?1:0
+  if(sky===mode)return
+  sky=mode
+  if(night)midnight??=panorama(renderer,moon,false,true)
+  else if(dusk)evening??=panorama(renderer,eveningSun,true)
+  else daylight??=panorama(renderer,daySun)
+  scene.background=scene.environment=(night?midnight:dusk?evening:daylight).texture
+  scene.environmentIntensity=night?.52:dusk?.58:.45
+  scene.fog.color.set(night?0x403276:dusk?0xffb092:defaults.fog)
+  scene.fog.density=night?.00195:defaults.density
+  sunDir.copy(night?moon:dusk?eveningSun:daySun)
+  sun.color.set(night?0xd3e7ff:dusk?0xffb157:defaults.sun)
+  sun.intensity=night?1.46:dusk?3.18:defaults.strength
   if(fill){
-   fill.color.set(dusk?0xffc7cc:defaults.sky)
-   fill.groundColor.set(dusk?0x7898c6:defaults.ground)
-   fill.intensity=dusk?1.59:defaults.ambient
+   fill.color.set(night?0x9ec0ff:dusk?0xffc7cc:defaults.sky)
+   fill.groundColor.set(night?0x7a70ac:dusk?0x7898c6:defaults.ground)
+   fill.intensity=night?1.51:dusk?1.59:defaults.ambient
+  }
+  if(rt.texture.generateMipmaps!==night){
+   rt.dispose()
+   rt.texture.generateMipmaps=night
+   rt.texture.minFilter=night?T.LinearMipmapLinearFilter:T.LinearFilter
   }
   uniforms.dusk.value=dusk
   renderer.shadowMap.needsUpdate=true
   refresh=true
  }
+ setSunset(false)
  let grid=384
  function resize(q){
   renderer.getDrawingBufferSize(uniforms.screen.value)
@@ -357,6 +450,7 @@ export function buildSea(scene,renderer,sun){
  }
  function update(cam,boats,t,fx,reflect){
   uniforms.t.value=t;uniforms.amplitude.value=swell
+  uniforms.screenRise.value=cam.projectionMatrix.elements[5]*.5
   for(let j=0;j<6;j++){
    const h=uniforms.hulls.value[j],b=boats[j]
    if(b)h.set(b.x,b.z,Math.sin(b.heading),-Math.cos(b.heading))
@@ -378,7 +472,8 @@ export function buildSea(scene,renderer,sun){
   uniforms.bed.value.dispose()
   uniforms.bed.value=makeDepth()
   uniforms.circuit.value=mapId
+  setSunset(requestedSunset)
   refresh=true
  }
- return {resize,update,setSunset,sunDir,changeMap}
+ return {resize,update,setSunset,sunDir,changeMap,get night(){return sky===2}}
 }

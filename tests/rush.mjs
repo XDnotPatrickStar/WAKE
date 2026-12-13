@@ -34,7 +34,9 @@ try{
  await page.evaluate(()=>wake.drive(true))
  await shot('use')
  await press('Escape');await shot('pause');await press('Escape')
- for(let k=0;k<3;k++){
+ const rounds=await page.evaluate(()=>wake.atlas.maps.length)
+ assert.equal(rounds,4)
+ for(let k=0;k<rounds;k++){
   if(k){await press('Enter');await wait();await page.evaluate(()=>wake.drive(true));await tick(360)}
   await tick(380);await shot('turn'+k)
   const seed=await page.evaluate(()=>wake.report().seed)
@@ -50,7 +52,9 @@ try{
   console.log('Round',k,r.mapId,seed,JSON.stringify(r.cup))
   assert.equal(r.phase,'done')
   assert.equal(r.cup.stage,k)
-  assert.equal(new Set(r.cup.order).size,3)
+  assert.equal(new Set(r.cup.order).size,rounds)
+  assert.equal(r.night,r.mapId===3)
+  assert.equal(r.mapId,r.cup.order[k])
   assert.equal(r.cup.points.reduce((a,b)=>a+b),28*(k+1))
   assert.ok(await page.evaluate(()=>wake.boats[0].uses>0))
  }

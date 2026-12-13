@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mapId} from './sim.js'
 
 const sat = x => Math.max(0, Math.min(1, x));
 const mix = (a,b,t) => a + (b-a) * t;
@@ -52,7 +53,7 @@ function batch(group, name, segmentX, segmentY, count, attrs, uniforms, vertexSh
   data.setUsage(THREE.DynamicDrawUsage);
   attrs.forEach((attr,i)=>meshGeometry.setAttribute(attr,new THREE.InterleavedBufferAttribute(data,4,i*4)));
   const mat=new THREE.ShaderMaterial({
-    vertexShader,fragmentShader,uniforms,transparent:true,depthWrite:false,
+    vertexShader,fragmentShader:'uniform bool midnight;\n'+fragmentShader,uniforms,transparent:true,depthWrite:false,
     depthTest:!glass, side:THREE.DoubleSide, forceSinglePass:true, toneMapped:false
   });
   const mesh=new THREE.Mesh(meshGeometry,mat);
@@ -131,6 +132,7 @@ const sheetFragment=`
     vec3 c=mix(vec3(.14,.66,.75),vec3(.96,1.,1.),foam);
     alpha*=min(1.,vals.w)*(.21+.62*frac);
     alpha*=mix(smoothstep(.02,.36,st.y+.7*(n-.5)),1.-smoothstep(.19,.91,st.x),vals.z);
+    if(midnight)c*=mix(vec3(.073,.25,.60),vec3(.11,.48,.81),vals.z*.76+frac*.24);
     gl_FragColor=vec4(c,alpha);
     #include <colorspace_fragment>
   }
@@ -202,6 +204,7 @@ const sprayFragment=`
         opacity*=(1.-r2)*(1.-r2)*(.35+1.11*n.r);
       }
     }
+    if(midnight)c*=mix(vec3(.067,.235,.51),vec3(.35,.57,.83),style.x<.5?.79:.25*style.z);
     gl_FragColor=vec4(c,opacity);
     #include <colorspace_fragment>
   }
@@ -275,6 +278,7 @@ const glassFragment=`
       a*=.028+.47*edge+.88*spec;
       c=mix(vec3(.015,.12,.19),vec3(.97,1.,1.),lit);
     }
+    if(midnight)c*=mix(vec3(.15,.41,.83),vec3(.65,.17,.79),info.z);
     gl_FragColor=vec4(c,a);
     #include <colorspace_fragment>
   }
@@ -285,7 +289,7 @@ export function createEffects(scene,camera) {
   group.name='WAKE:spray';
   scene.add(group);
   const uniforms={
-    clockT:{value:0}, froth:{value:frothMap()}, ratio:{value:1},
+    midnight:{value:false},clockT:{value:0}, froth:{value:frothMap()}, ratio:{value:1},
     eyeSpeed:{value:new THREE.Vector3()},vanishing:{value:new THREE.Vector3(0,.22,1)}
   };
   const sheets=batch(group,'Hull spray',24,7,MAX_BOATS*3,['anchor','strength'],uniforms,sheetVertex,sheetFragment,5);
@@ -354,6 +358,7 @@ export function createEffects(scene,camera) {
     const previous=history.get(self);
     if(lastPlayer!==self || (previous && Math.hypot(self.x-previous.x,self.z-previous.z)>14)) clear();
     lastPlayer=self;
+    uniforms.midnight.value=mapId===3;
     uniforms.clockT.value=time;
     uniforms.ratio.value=camera.aspect;
     const eyeVel=uniforms.eyeSpeed.value;

@@ -8,7 +8,7 @@ export {maps}
 export let mapId,islands,docks,N,gates,length
 let forwardGates,reverseGates
 export function setMap(index){
- mapId=index===1||index===2?index:0
+ mapId=Number.isInteger(index)&&index>=0&&index<maps.length?index:0
  const data=geography(mapId)
  islands=data.islands
  docks=data.docks
@@ -198,6 +198,9 @@ function collide(b){
   if(d2<r*r){const d=Math.sqrt(d2)||.001;push(b,dx/d,dz/d,r-d)}
  }
  for(const p of docks){
+  // Quickly reject distant embankments before projecting onto their rounded ends.
+  const limit=.5*(p.length+p.width)+1
+  if(Math.abs(b.x-p.x)>limit||Math.abs(b.z-p.z)>limit)continue
   const u=Math.sin(p.angle),v=Math.cos(p.angle),a=(b.x-p.x)*u+(b.z-p.z)*v,h=p.length*.5
   const dx=b.x-p.x-u*clamp(a,-h,h),dz=b.z-p.z-v*clamp(a,-h,h),d=Math.hypot(dx,dz),r=p.width*.5+.95
   if(d<r)push(b,dx/(d||1),dz/(d||1),r-d)

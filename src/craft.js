@@ -12,6 +12,8 @@ const liveries = [
   [0xffc502, 0xe3670c, 0x00e8c9],
 ];
 let paint;
+const runningLights={value:0};
+export function setRunningLights(on){runningLights.value=on?1:0}
 const word = [380, 18, 610, 122], plate = [380, 166, 610, 154];
 const emblem = [380, 340, 302, 142], dash = [714, 344, 276, 138];
 const weave = [380, 504, 610, 492];
@@ -94,10 +96,17 @@ function makePaint() {
   // Vertex finish stores roughness and metallic response, including the
   // contrast between the wetsuit, lacquer, brushed metal and mirrored visor.
   mat.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec2 finish; varying vec2 vFinish;\n' + s.vertexShader
+    s.uniforms.cityLights=runningLights;
+    s.vertexShader = 'attribute vec3 finish; varying vec3 vFinish;\n' + s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFinish = finish;');
-    s.fragmentShader = 'varying vec2 vFinish;\n' + s.fragmentShader
+    s.fragmentShader = 'uniform float cityLights; varying vec3 vFinish;\n' + s.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= vFinish.x;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if(cityLights>.5){
+          float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),.0,1.),2.75);
+          vec3 sideLight=mix(vec3(.026,.48,.98),vec3(.9,.047,.38),smoothstep(-.6,.6,normal.x));
+          totalEmissiveRadiance+=diffuseColor.rgb*(vFinish.z+.094)+sideLight*(.021+.31*rim);
+        }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= vFinish.y;');
   };
   return mat;
@@ -138,7 +147,7 @@ export function createCraft(index = 0) {
     if (!inkCache.has(color)) inkCache.set(color, new THREE.Color(color));
     const c = inkCache.get(color);
     colors.push(c.r,c.g,c.b);
-    surfaces.push(finish[0],finish[1]);
+    surfaces.push(finish[0],finish[1],finish[2]||0);
     if (tile) uvs.push((tile[0]+tile[2]*u)/1024, 1-(tile[1]+tile[3]*(1-v))/1024);
     else uvs.push(.008,.992);
   }
@@ -227,7 +236,7 @@ export function createCraft(index = 0) {
     ];
     const ridge=(r,t,k=0) => [s*(r[1]-.035*t+k), mix(r[2],r[3],t),r[0]];
     grid(rail.map(r=>[ridge(r,0),ridge(r,.72)]),white);
-    grid(rail.map(r=>[ridge(r,.72),ridge(r,1)]),red);
+    grid(rail.map(r=>[ridge(r,.72),ridge(r,1)]),red,[.25,.15,2.1]);
     grid(rail.map(r=>[ridge(r,1),ridge(r,1,-.047)]),red);
     grid(rail.map(r=>[ridge(r,1,-.047),ridge(r,0,-.068)]),carbon,rubber);
     const id = rail.slice(5,7);
@@ -261,7 +270,7 @@ export function createCraft(index = 0) {
     const wing=(r,t,dy=0)=>[s*mix(.743,.59,t)*r[1],mix(r[2],r[3],mix(.522,.798,t))+.006+dy,r[0]];
     const light = nose.slice(1,6).map((r,i)=>[wing(r,[.6,.2,0,.05,.75][i]),wing(r,[.65,.9,1,.93,.79][i])]);
     grid(light,jet,glass);
-    grid(nose.slice(2,5).map(r=>[wing(r,.43,.005),wing(r,.74,.005)]),0xc6faff,glass);
+    grid(nose.slice(2,5).map(r=>[wing(r,.43,.005),wing(r,.74,.005)]),0xc6faff,[.13,.48,4]);
     grid([[ [s*.085,.577,-1.54],[s*.116,.564,-1.54] ],
           [ [s*.122,.67,-1.22],[s*.167,.658,-1.22] ],
           [ [s*.163,.739,-.985],[s*.18,.731,-.985] ]],flash);
@@ -337,13 +346,13 @@ export function createCraft(index = 0) {
     const a=s>0 ? .785 : PI+.785;
     rings([[.143,.2,.159],[.235,.215,.165],[.345,.24,.161],[.433,.219,.143],[.468,.183,.128]],
       carbon,suit,10,.78,null,a,a+1.57);
-    rings([[.196,.215,.166],[.238,.219,.168]],flash,suit,10,.78,null,a,a+1.57);
+    rings([[.196,.215,.166],[.238,.219,.168]],flash,[.65,.03,.8],10,.78,null,a,a+1.57);
     rod([s*.149,.46,.077],[s*.185,.369,.116],.014,black);
   }
   // Rear race bib and small chest insignia. Geometry follows the vest,
   // preserving legibility through lean, hip extension and head movement.
-  rings([[.174,.205,.163],[.266,.223,.168],[.352,.246,.165]],white,suit,14,.78,number,-.80,.80);
-  rings([[.354,.244,.164],[.416,.234,.159]],white,suit,12,.78,word,-.637,.637);
+  rings([[.174,.205,.163],[.266,.223,.168],[.352,.246,.165]],white,[.65,.03,.22],14,.78,number,-.80,.80);
+  rings([[.354,.244,.164],[.416,.234,.159]],white,[.65,.03,.22],12,.78,word,-.637,.637);
   rings([[.158,.206,.16],[.185,.214,.166]],shade,suit,10,.78,null,PI-.94,PI+.94);
   rings([[.251,.228,.167],[.36,.243,.161]],white,suit,14,.78,plate,PI-.856,PI+.856);
   rod([0,.42,0],[0,.563,-.014],.078,black,suit,14);
@@ -428,7 +437,7 @@ export function createCraft(index = 0) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  geo.setAttribute('finish',new THREE.Float32BufferAttribute(surfaces,2));
+  geo.setAttribute('finish',new THREE.Float32BufferAttribute(surfaces,3));
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
   geo.setIndex(faces);

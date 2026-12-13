@@ -12,6 +12,9 @@ const harbours=[[
 ],[
   [-171,69,.73,10,7.5],[147,392,.75,10,7.5],[-47,-311,.9,18,6.3],
   [487,298,.29,10,7.5],[25,227,.45,18,6.3],[270,-253,.61,10,7.5]
+],[
+  [-24,6,0,18,6.3],[24,-47,3.14,18,6.3],[130,-314,1.57,18,6.3],
+  [361,43,-.7,18,6.3],[701,-175,.46,18,6.3],[508,157,2.47,18,6.3]
 ]]
 export let moorings=[]
 const {sin,cos,PI}=Math
@@ -115,7 +118,21 @@ function vessel(i,material) {
       for(let j=-1;j<=2;j++)box(3.01*s,1.34,j*1.71,.12,.51,.87,navy)
     }
   }
+  const hullCount=ix.length
+  if(mapId===3){
+    // Luminous cabin interiors and navigation lamps for the night anchorage.
+    for(const [y,z,w,h,l] of [[2.22,1.73,4.91,2.21,12.04],[4.52,1.34,4.04,1.88,7.78]]){
+      box(0,y+h*.64,z,w*.978,h*.44,l*.967,i%2?0xffd589:0xffebce)
+    }
+    box(-2.1,6.51,1.34,.22,.18,.28,0xff454c)
+    box(2.1,6.51,1.34,.22,.18,.28,0x54ffbf)
+    box(0,8.9,1.41,.19,.19,.19,ivory)
+  }
   const g=new T.BufferGeometry()
+  if(mapId===3){
+    g.addGroup(0,hullCount,0)
+    g.addGroup(hullCount,ix.length-hullCount,1)
+  }
   g.setAttribute('position',new T.Float32BufferAttribute(v,3))
   g.setAttribute('color',new T.Float32BufferAttribute(c,3))
   g.setIndex(ix)
@@ -187,13 +204,14 @@ function gulls(scene) {
 
 export function buildLife(scene) {
   moorings=harbours[mapId].map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const hull=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const material=mapId===3?[hull,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})]:hull
   const fleet=moorings.map((p,i)=>{
     const mesh=vessel(i,material)
     scene.add(mesh)
     return mesh
   })
-  const fly=gulls(scene)
+  const fly=mapId===3?null:gulls(scene)
   function update(t) {
     for(let i=0;i<fleet.length;i++) {
       const {x,z,angle:a}=moorings[i],s=sin(a),c=cos(a)
@@ -202,7 +220,7 @@ export function buildLife(scene) {
       fleet[i].position.set(x,(fore+aft+left+right)*.25,z)
       fleet[i].rotation.set((fore-aft)*.056,a,(right-left)*.096,'YXZ')
     }
-    fly(t)
+    fly?.(t)
   }
   update(0)
   return update

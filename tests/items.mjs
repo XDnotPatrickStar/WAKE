@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
 import {Items,ITEMS} from '../src/items.js'
-import {boat,tickBoat,aiInput,contacts,hitGate,gates,N,setMap,setReverse,setRaceSeed} from '../src/sim.js'
+import {boat,tickBoat,aiInput,contacts,hitGate,gates,N,setMap,setReverse,setRaceSeed,maps} from '../src/sim.js'
 
 const messages=[]
 const items=new Items(new Scene(),(kind,text)=>messages.push([kind,text]))
@@ -69,7 +69,7 @@ assert.equal(items.fx.visible,false)
 console.log('Pickup exclusivity, drive, warning, shield block, slow immunity and cleanse OK')
 
 const results=[],seen=new Set()
-for(const id of [0,1,2])for(const reverse of [false,true]){
+for(const id of maps.keys())for(const reverse of [false,true]){
  setMap(id);setReverse(reverse)
  for(const level of [0,1,2]){
   const seed=(id+1)*991+level*13+Number(reverse)

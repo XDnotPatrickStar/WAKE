@@ -1,20 +1,25 @@
-# WAKE / 破浪 · 1.2　群岛巡回赛
+# WAKE / 破浪 · 1.3　夜幕都市
 
-**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.2.0/WAKE-Windows-x64-v1.2.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
+**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.3.0/WAKE-Windows-x64-v1.3.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
 
 解压完整压缩包后双击 `WAKE.exe`。所有场景、音乐和物理模拟都在本机运行。也可以用 Edge 或 Chrome 直接打开解压后的 `WAKE.html`。
 
-![三条赛道与实际驾驶路线](docs/circuits.jpg)
+![夜幕都市实机画面](docs/night.jpg)
 
-**第一次玩**　按 Enter 在双环港开赛。按 W 加速、A 和 D 转向，出弯后按住 Shift 冲刺。穿过粉色闪电，用 E 释放道具。可以按 Q 回望对手，再决定何时留下漩涡。
+**夜幕都市** 全程为月夜。沿滨水灯带驶过摩天轮、观景塔和桥下拱廊。夜图的时段按钮锁定，切回其他赛道后会恢复先前设置的正午或日落。
 
-| 赛道 | 单圈 | 驾驶要点 |
-| --- | --- | --- |
-| 珊瑚湾 | 1.81 km | 贴着浅滩过长弯，留意灯塔附近的码头 |
-| 双环港 | 2.23 km | 八字航线在斜拉桥下交叉，沿小地图高亮航线选择出口 |
-| 熔岩峡 | 2.39 km | 连续急弯穿越石拱，在瀑布附近的短浪上提前调整艇身 |
+![四条赛道、星级与驾驶路线](docs/circuits.jpg)
 
-按 **G** 打开选图页，**← / →** 直接切图，**I** 切换 AI 难度，**X** 在单场和三站巡回杯间切换。道具竞速和纯 AI 竞速都能开杯赛。自选首站，其余两站随机排序。积分相同时先比夺冠次数，再比最后一站的名次。
+**第一次玩**　默认选中夜幕都市，按 Enter 开赛。已有记录会沿用上次选择的地图。可按 G 选图，或用命令行参数 `WAKE.exe --night` 直接进入夜幕都市主菜单。按 W 加速、A 和 D 转向，出弯后按住 Shift 冲刺。穿过粉色闪电，用 E 释放道具。可以按 Q 回望对手，再决定何时留下漩涡。
+
+| 赛道 | 赛道难度 | 单圈 | 驾驶要点 |
+| --- | --- | --- | --- |
+| 珊瑚湾 | ★☆☆☆☆ | 1.81 km | 贴着浅滩过长弯，留意灯塔附近的码头 |
+| 双环港 | ★★★☆☆ | 2.23 km | 八字航线在斜拉桥下交叉，沿小地图高亮航线选择出口 |
+| 熔岩峡 | ★★★★★ | 2.39 km | 连续急弯穿越石拱，在瀑布附近的短浪上提前调整艇身 |
+| 夜幕都市 | ★★★★☆ | 2.85 km | 出弯后留足冲刺能量，抓住滨河直道的超车机会 |
+
+按 **G** 打开选图页，**← / →** 直接切图，**I** 切换 AI 难度，**X** 在单场和四站巡回杯间切换。道具竞速和纯 AI 竞速都能开杯赛。自选首站，其余三站随机排序。积分相同时先比夺冠次数，再比最后一站的名次。
 
 ![道具竞速实机画面](docs/rush.jpg)
 
@@ -22,12 +27,13 @@
 
 ![日落时分的珊瑚湾竞速实机画面](docs/gameplay.jpg)
 
-本版提供正向与反向环岛、正午与金色日落、极速挑战、喷射冲刺和 3 个离线音乐电台。按 Shift 冲刺，B 换台或关台，N 换歌。在主菜单按 V 换向，T 切换时段。经典动力继续使用原版正向记录，极速及反向使用独立的键保存计时、分段和幽灵。
+本版提供正向与反向环岛、正午与金色日落、极速挑战、喷射冲刺和 3 个离线音乐电台。按 Shift 冲刺，B 换台或关台，N 换歌。在主菜单按 V 换向，前三张图可按 T 切换时段。经典动力继续使用原版正向记录，极速及反向使用独立的键保存计时、分段和幽灵。
 
 ## 发行版
 
 | 版本 | 内容 | 获取 |
 | --- | --- | --- |
+| 1.3.0 | 夜幕都市、星级难度、四站巡回杯 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.3.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.3.0) |
 | 1.2.0 | 道具竞速、三站巡回杯、双环港、熔岩峡和新版 AI | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.2.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.2.0) |
 | 1.1.0 | 喷射冲刺、8 门极速挑战、反向赛道、日落、3 个离线电台 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.1.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.1.0) |
 | 1.0.0 | 经典动力、六艇竞速、计时赛和自由驾驶 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.0.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.0.0) |
@@ -46,8 +52,9 @@
 | 文件 | 功能 |
 | --- | --- |
 | src/sim.js | 100 Hz 固定步进、船体局部阻力、推进、浮力、俯仰、横滚、滑移、碰撞、计时门和 AI 驾驶 |
-| src/tracks.js、src/series.js | 赛道坐标、选图路线、三站积分排名及道具栏 |
+| src/tracks.js、src/series.js | 赛道坐标、选图路线、四站积分排名及道具栏 |
 | src/items.js、src/itemFx.js | 道具抽取、使用与 AI 决策、浪涌和漩涡作用范围、批量渲染 |
+| src/city.js、src/bloom.js | 夜间建筑灯光、摩天轮、滨水拱廊与多尺度泛光 |
 | src/sea.js | 海面自适应网格、定向波、半浮点尾流纹理、实时镜面反射、基于深度的折射和焦散、云层环境贴图 |
 | src/effects.js | GPU 水幕与喷溅、边缘速度线、镜头水滴、引擎及多普勒变化、水声和提示音 |
 | src/radio.js | 三个电台、六首分段编曲、实时 Web Audio 乐器、换台过渡和自动续播 |
@@ -64,11 +71,12 @@
 
 ## 验证
 
-- `npm run pace` 在不同的随机种子、地图、方向及难度下进行 54 场六艇比赛。执行 `node tests/pace.mjs 3 classic` 测试经典动力。
-- `npm run items` 验证道具拾取、预警、格挡、受击保护及三张图的正反向比赛。
-- `npm run cup` 在 Edge 中跑完整的三站道具杯赛，检查赛道切换、道具、积分和结算。
+- `npm run pace` 在不同的随机种子、地图、方向及难度下进行 72 场六艇比赛。执行 `node tests/pace.mjs 3 classic` 测试经典动力。
+- `npm run items` 验证道具拾取、预警、格挡、受击保护及四张图的正反向比赛。
+- `npm run cup` 在 Edge 中跑完整的四站道具杯赛，检查赛道切换、道具、积分和结算。
 - `node tests/records.mjs` 使用隔离浏览器和模拟存档，验证旧版记录和多条赛道的存档隔离。
 - `node tests/lap.mjs battle hard jet map=2 sunset` 通过实时键盘事件跑日落熔岩峡挑战难度道具赛。将 map 改为 1 跑双环港。
+- `npm run night` 检验五种模式、夜景锁定、四图星级、方向和时段恢复。可用 `node tests/lap.mjs battle hard jet map=3` 进行 1080p 实时按键驾驶测试。
 - `npm test` 连续模拟六艇航行 180 秒。
 - `node tests/handling.mjs` 对比前艇尾浪开启和关闭时的驾驶响应，再覆盖三档难度的完整比赛。
 - `node tests/play.mjs verify full` 用本机 Edge 在 1920 × 1080 验证四种模式、两套动力、电台选择、暂停、幽灵、重试、结算和帧时间。流程中有加速模拟，帧时间采样段按实时速度运行。

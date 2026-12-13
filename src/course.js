@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { sea, track } from './sim.js';
+import { sea, track, mapId } from './sim.js';
 import { stampLogo } from './craft.js';
 
 const orange=0xff5010, graphite=0x18212c, black=0x090e19, white=0xfffefa, lime=0xd8ff2e;
@@ -219,6 +219,14 @@ export function buildCourse(scene,gates) {
   group.name='WAKE • course';
   scene.add(group);
   const vinyl=new T.MeshStandardMaterial({map:printing(),vertexColors:true,side:T.DoubleSide,roughness:.46,metalness:.035});
+  const night=mapId===3
+  // Light the vinyl pattern itself, preserving dark sponsor lettering.
+  if(night)vinyl.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      vec3 dye=diffuseColor.rgb;
+      float chroma=max(dye.r,max(dye.g,dye.b))-min(dye.r,min(dye.g,dye.b));
+      totalEmissiveRadiance+=dye*(.32+1.18*smoothstep(.21,.9,chroma));`)
+  }
   const start=gates[0],count=gates.length;
   const arch=new T.Mesh(startLine(start.w),vinyl);
   arch.castShadow=arch.receiveShadow=true;
@@ -255,6 +263,7 @@ export function buildCourse(scene,gates) {
   const guides=batch(floats(),markers.length),corners=batch(warning(),bends.length);
   const foam=batch(new T.PlaneGeometry(2,2).rotateX(-PI/2),posts.length+markers.length,froth());
   foam.renderOrder=4;
+  if(night){foam.material.color.set(0x86bffa);foam.material.opacity=.52}
   const buoy=new T.Object3D(),color=new T.Color();
   // Paired luminous scanner collars mark the eight speed-trap gates.
   const collars=batch(new T.TorusGeometry(1.14,.079,6,32).rotateX(Math.PI/2),32,new T.MeshBasicMaterial({color:0x4afffb}));
@@ -280,7 +289,7 @@ export function buildCourse(scene,gates) {
         sleeves.setMatrixAt(j-2,buoy.matrix);
         bodies.setMatrixAt(j-2,buoy.matrix);
         const sensor=sprint&&p.i%3===1
-        if(previous!==nextGate)bodies.setColorAt(j-2,color.setHex(sensor?0x04f9ff:p.i===nextGate?lime:orange).multiplyScalar(p.i===nextGate?1.74:1.12));
+        if(previous!==nextGate)bodies.setColorAt(j-2,color.setHex(sensor?0x04f9ff:p.i===nextGate?lime:night?0xff531f:orange).multiplyScalar(p.i===nextGate?1.74:1.12));
         if(sensor){
           for(const a of [0,.36]){
             buoy.position.y=h+1.68+.94*Math.sin(3.7*t)+a

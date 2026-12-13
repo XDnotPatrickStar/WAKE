@@ -134,27 +134,41 @@ nav button{height:calc(6.4 * var(--u))}
 #trace{margin-left:calc(1 * var(--u))}
 #routeName{display:grid;gap:calc(.46 * var(--u));width:calc(19 * var(--u))}
 #routeName small,#routeName span{font:600 calc(1.52 * var(--u)) var(--font);letter-spacing:.1em;white-space:pre;color:var(--mapColor)}
-#routeName span{color:#d6edf9;letter-spacing:.06em}
+#routeName span{color:#d6edf9;letter-spacing:.06em;display:flex;align-items:center;gap:.78em}
+.rating{width:6.4em;height:1.2em;flex-shrink:0}
+button svg.rating{stroke-width:1.18;stroke-linejoin:round}
+.rating .filled{stroke:#ffe571;fill:#ffda4d}
+.rating .outline{stroke:#aac5d8;fill:#05233888}
+#courseOptions #sunset svg{display:none}
+#courseOptions #sunset:disabled{color:#eabaff;background:#150e38e6;border-color:#c49aff99;opacity:1}
+#sunset:disabled kbd{display:none}
+#courseOptions #sunset:disabled svg{display:inline-block;vertical-align:-.25em;margin-right:.42em;width:1.25em}
+#routeName small{letter-spacing:.07em}
+#routeName{width:calc(20.5 * var(--u))}
+.nocturne{position:absolute;bottom:8%;left:6%;z-index:1;font-size:.78em;background:#1a103bd6;color:#f4ddff;letter-spacing:.1em;padding:.23em .63em;border-left:2px solid #ec9eff}
 #routeName b{font-size:calc(3.2 * var(--u));letter-spacing:.07em;font-style:italic}
 #routeKey{font-size:calc(1.46 * var(--u));margin:0 calc(1.75 * var(--u)) 0 calc(-2.3 * var(--u));color:white}
-#modal[data-kind=atlas] section{width:calc(136 * var(--u));padding:calc(4 * var(--u));background:linear-gradient(132deg,#0b3049f5,#041b2cf0);position:relative}
+#modal[data-kind=atlas] section{width:calc(148 * var(--u));padding:calc(3.5 * var(--u));background:linear-gradient(132deg,#0b3049f5,#041b2cf0);position:relative}
 #modal[data-kind=atlas] #content{position:absolute;right:calc(4 * var(--u));top:calc(9 * var(--u));font-size:calc(1.72 * var(--u))}
-#modal[data-kind=atlas] #buttons{grid-template-columns:repeat(3,1fr);gap:calc(2.3 * var(--u))}
+#modal[data-kind=atlas] #buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(1.7 * var(--u))}
 #modal[data-kind=atlas] button{--mapColor:#daff31;overflow:hidden;padding:0;background:#103852;color:white;transition:transform .19s}
 #modal[data-kind=atlas] button:nth-child(2){--mapColor:#58f7ff}
 #modal[data-kind=atlas] button:nth-child(3){--mapColor:#ff9b4b}
+#modal[data-kind=atlas] button:nth-child(4){--mapColor:#e99aff}
 #modal[data-kind=atlas] .active{box-shadow:0 0 0 .3vh var(--mapColor);transform:translateY(-.9vh)}
-.chart{height:calc(27 * var(--u));position:relative;background:linear-gradient(150deg,#467c93,#035474)}
+.chart{height:calc(22.6 * var(--u));position:relative;background:linear-gradient(150deg,#467c93,#035474)}
 .chart img,.chart:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .chart:after{content:"";background:linear-gradient(0deg,#051c3299,transparent 56%)}
 .chart i,.chart svg{position:absolute;z-index:1;filter:drop-shadow(0 .3vh .4vh #07243766)}
 .chart i{top:8%;left:6%;font:italic 900 calc(4.6 * var(--u)) Arial}
-.chart svg{right:2%;bottom:3%;height:calc(13 * var(--u))}
-.legend{padding:calc(2.5 * var(--u));display:grid;gap:.47em;border-bottom:.42vh solid var(--mapColor)}
+.chart svg{right:2%;bottom:3%;height:calc(10.5 * var(--u))}
+.legend{padding:calc(2.05 * var(--u));display:grid;gap:.47em;border-bottom:.42vh solid var(--mapColor)}
 .legend small{color:var(--mapColor);font:700 .86em var(--font);letter-spacing:.16em}
 .legend strong{font-size:1.8em;font-style:italic;letter-spacing:.08em}
 .legend div,.legend span{font-size:.89em;letter-spacing:.04em}
-.legend span{color:#c7e2ef;font-weight:500}
+.legend span{color:#c7e2ef;font-weight:500;line-height:1.5;letter-spacing:.01em;font-size:.84em}
+.legend div{display:flex;align-items:center;gap:1em;font:700 .99em var(--font);margin:.18em 0}
+.legend div .rating{width:6em}
 #supply{position:absolute;left:3.7vw;top:16.2vh}
 #slot{display:flex;align-items:center;gap:calc(1.35 * var(--u));border-left:.42vh solid var(--effect);padding:.52em .98em .52em .73em;background:linear-gradient(100deg,#011e34ef,#031832ca);clip-path:polygon(0 0,100% 0,96% 100%,0 100%);line-height:1.22;font-size:calc(1.96 * var(--u))}
 #glyph{color:var(--effect)}
