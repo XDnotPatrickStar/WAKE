@@ -1,7 +1,7 @@
 {
   "name": "wake",
-  "version": "1.1.0",
-  "description": "WAKE / 破浪 · Coral Bay",
+  "version": "1.2.0",
+  "description": "WAKE / 破浪 · Island Series",
   "directories": {
     "test": "tests"
   },
@@ -9,6 +9,9 @@
     "test": "node tests/sim.mjs",
     "build": "node build.mjs",
     "handling": "node tests/handling.mjs",
+    "items": "node tests/items.mjs",
+    "pace": "node tests/pace.mjs 3",
+    "cup": "node tests/rush.mjs",
     "verify": "node tests/play.mjs verify full"
   },
   "type": "module",

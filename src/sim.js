@@ -3,35 +3,30 @@ export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const damp=(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export const islands=[
- [158,26,112,83],[212,-159,82,101],[293,162,91,55],[125,236,50,22],
- [-75,72,44,25],[-119,-146,56,47],[39,-297,58,53],[401,-345,90,93],
- [521,-68,85,75],[512,221,44,25],[219,459,90,75],[16,360,40,16],
- [-43,176,10,6],[-55,190,5,4],[23,-70,12,9],[45,-87,5,5],
- [97,-177,9,6],[261,-315,10,7],[335,-113,12,7],[326,-102,5,4],
- [446,48,12,9],[454,65,6,4],[334,300,10,5],[198,287,9,6],[65,241,6,3],
- [-354,160,110,95],[-298,-400,127,142],[737,339,100,130],[627,-457,128,130]
-].map(([x,z,r,h],i)=>({x,z,r,h,seed:431+i*87}))
-export const docks=[[35,80,Math.PI/2,46,5],[-32,92,Math.PI/2,23,4],[396,162,Math.PI/2,35,5],[125,298,0,36,5]].map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
-// Each gate lies on the centre line and has a half-width in metres.
-const nodes=[
- [0,158,15],[0,88,11],[9,25,15],[-10,-50,16],[-4,-126,18],[56,-176,16],
- [112,-244,14],[186,-281,16],[268,-271,14],[321,-214,17],[377,-144,16],
- [395,-66,15],[359,0,16],[375,61,15],[433,110,15],[444,178,14],[418,249,17],
- [370,321,15],[300,352,16],[231,323,14],[153,344,14],[82,318,14],[30,273,15],[1,218,15]
-]
-export const N=nodes.length
-const forwardGates=nodes.map(([x,z,w],i)=>{
- const p=nodes[(i+N-1)%N],q=nodes[(i+1)%N],angle=Math.atan2(q[0]-p[0],p[1]-q[1])
- return {x,z,w,angle,fx:Math.sin(angle),fz:-Math.cos(angle),rx:Math.cos(angle),rz:Math.sin(angle)}
-})
-const reverseGates=forwardGates.map((_,i)=>{
- const {x,z,w,angle,fx,fz,rx,rz}=forwardGates[(N-i)%N]
- return {x,z,w,angle:wrap(angle+Math.PI),fx:-fx,fz:-fz,rx:-rx,rz:-rz}
-})
-export let gates=forwardGates
+import {maps,geography} from './tracks.js'
+export {maps}
+export let mapId,islands,docks,N,gates,length
+let forwardGates,reverseGates
+export function setMap(index){
+ mapId=index===1||index===2?index:0
+ const data=geography(mapId)
+ islands=data.islands
+ docks=data.docks
+ const {nodes}=maps[mapId]
+ N=nodes.length
+ forwardGates=nodes.map(([x,z,w],i)=>{
+  const p=nodes[(i+N-1)%N],q=nodes[(i+1)%N],angle=Math.atan2(q[0]-p[0],p[1]-q[1])
+  return {x,z,w,angle,fx:Math.sin(angle),fz:-Math.cos(angle),rx:Math.cos(angle),rz:Math.sin(angle)}
+ })
+ reverseGates=forwardGates.map((_,i)=>{
+  const {x,z,w,angle,fx,fz,rx,rz}=forwardGates[(N-i)%N]
+  return {x,z,w,angle:wrap(angle+Math.PI),fx:-fx,fz:-fz,rx:-rx,rz:-rz}
+ })
+ gates=forwardGates
+ length=gates.reduce((s,g,i)=>s+dist(g,gates[(i+1)%N]),0)
+}
+setMap(Number(new URLSearchParams(globalThis.location?.search).get('map')))
 export function setReverse(reversed){gates=reversed?reverseGates:forwardGates}
-export const length=gates.reduce((s,g,i)=>s+dist(g,gates[(i+1)%N]),0)
 export function track(u){
  let k=Math.floor(u),a=u-k,b=a*a,c=a*b
  let p=gates[(k-1+N)%N],q=gates[(k+N)%N],r=gates[(k+1+N)%N],s=gates[(k+2+N)%N]
@@ -45,9 +40,17 @@ export const bands=[
 ].map(([kx,kz,A,phase])=>[kx,kz,Math.sqrt(9.81*Math.hypot(kx,kz)),A,phase])
 export let swell=1
 export function setSwell(v){swell=v}
+// Caldera's two narrows focus short sets of waves. Compact quadratic envelopes
+// meet the open sea with zero slope. The ocean vertex shader uses these same terms.
+export const surfZones=[[0,71,.17,.48,2.24,.26,1/5329],[363,-14,.08,-.55,2.33,.23,1/4356]]
 export function sea(x,z,t){
  let h=0
  for(let i=0;i<bands.length;i++){const b=bands[i],s=Math.sin(x*b[0]+z*b[1]-t*b[2]+b[4]);h+=b[3]*(s+.15*s*s-.075)}
+ if(mapId===1)h*=.84
+ if(mapId===2)for(const [cx,cz,kx,kz,w,a,falloff] of surfZones){
+  const dx=x-cx,dz=z-cz,q=1-(dx*dx+dz*dz)*falloff
+  if(q>0)h+=q*q*a*Math.sin(dx*kx+dz*kz-t*w)
+ }
  return h*swell
 }
 export const wakeLife=7
@@ -98,29 +101,89 @@ export function rank(b){
  const g=gates[b.passed%N],p=gates[(b.passed+N-1)%N]
  return b.finish?1e6-b.finish:b.passed+1-dist(b,g)/dist(p,g)
 }
+// Race-local decisions, fixed for each gate rather than re-rolling every frame.
+let raceSeed=1776,courseRef,turns
+export function setRaceSeed(n){raceSeed=n>>>0}
+function choice(id,k){
+ let v=raceSeed^Math.imul(id+3,0x9e3779b1)^Math.imul(k+13,0x85ebca77)
+ v=Math.imul(v^v>>>16,0x7feb352d)
+ v=Math.imul(v^v>>>15,0x846ca68b)
+ return ((v^v>>>16)>>>0)/4294967296
+}
+function rider(b){
+ // Keep memorised lines local to the current ride. Riders alternate between
+ // cutting the apex and charging up in the middle of the next gate.
+ const i=b.id
+ return b.pilot={seed:raceSeed,pace:choice(i,-1),bias:choice(i,-2)*2-1,attack:choice(i,-3),
+  side:0,offset:0,gate:-1,sector:0,sliding:false}
+}
 export function aiInput(b,boats,level=1){
- const g=gates[b.passed%N],d=dist(b,g),v=b.speed
- const laneWidth=b.classic?.83:clamp(.9-.012*(v-29),.58,.85)
- const offset=[0,-4.1,3.8,-6.8,6.8,.4][b.id]*laneWidth+Math.sin(.8*b.passed+b.id*4)*1.3
- const seg=dist(g,gates[(b.passed+N-1)%N]),u=b.passed+clamp((12+v*(b.classic?.56:.49)-d)/seg,-1,.54)
- const p=track(u),p2=track(u+.23)
- let x=p.x+g.rx*offset,z=p.z+g.rz*offset
- if(d>seg*1.18||((b.x-g.x)*g.fx+(b.z-g.z)*g.fz>1.5&&d>g.w)){x=g.x;z=g.z}
- for(const o of boats){
-  if(o===b||dist(b,o)>9)continue
-  const dx=o.x-b.x,dz=o.z-b.z,r=dx*Math.cos(b.heading)+dz*Math.sin(b.heading),front=dx*Math.sin(b.heading)-dz*Math.cos(b.heading)
-  if(front>0&&Math.abs(r)<3.6){
-   const avoid=-Math.sign(r||1)*(3.6-Math.abs(r))*.72
-   x+=g.rx*avoid;z+=g.rz*avoid
-  }
+ if(courseRef!==gates){
+  courseRef=gates
+  turns=gates.map((g,i)=>{
+   const p=gates[(i+N-1)%N],q=gates[(i+1)%N]
+   const angle=wrap(Math.atan2(q.x-g.x,g.z-q.z)-Math.atan2(g.x-p.x,p.z-g.z))
+   return {angle,entry:dist(p,g),exit:dist(g,q)}
+  })
  }
- const wish=Math.atan2(x-b.x,b.z-z),err=wrap(wish-b.heading),bend=Math.abs(wrap(Math.atan2(p2.x-p.x,p.z-p2.z)-b.heading))
- const line=[31.6,32.2,31.4,29.6,30.3,33][b.id]
- const target=b.classic?(line+[-4.7,3.45,9.8][level])*clamp(1-(.29-.064*level)*bend-(.31-.044*level)*Math.abs(err),.38,1):
- (line*1.27+[-4,11,20][level])*clamp(1-(.24-.053*level)*bend-.21*Math.abs(err),.45,1)
- const boost=!b.classic&&level>0&&b.passed>0&&v>28&&Math.abs(err)<.22&&bend<.36&&
-  (b.charge>(level===2?.27:.56)||b.boost>.46)&&(level===2||(b.passed+b.id)%4===0)
- return {turn:clamp(err*(b.classic?2.12:1.84)-b.yaw*.22,-1,1),throttle:boost?1:clamp((target-v)*.26+.64),brake:!boost&&v>target+3?.47:0,slide:false,boost}
+ const k=b.passed,i=k%N,g=gates[i],v=b.speed,d=dist(b,g),corner=turns[i]
+ const pilot=b.pilot?.seed===raceSeed?b.pilot:rider(b)
+ if(pilot.gate!==k){
+  pilot.gate=k;pilot.side=0
+  pilot.sector=choice(b.id,100+Math.floor(k/3))
+  const apex=clamp(corner.angle*1.7,-1,1)*(b.classic||b.charge>.58?3.4:1.6)
+  const width=level===2?1.75:2.4
+  pilot.offset=apex*.65+width*(pilot.bias+choice(b.id,k)-.5)
+  if(k<2)pilot.offset=[0,-3,3,-6,6,0][b.id]*(k?.54:1)
+ }
+ const look=10+v*(b.classic?.55:.66)
+ const u=k+clamp((look-d)/(look>d?corner.exit:corner.entry),-1,.62)
+ const aim=track(u),ahead=track(u+.22)
+ let offset=pilot.offset
+ if(b.pickup?.gate===i)offset=b.pickup.offset*.94
+ // Pick an open side and commit for this approach. Check relative motion
+ // when elbows overlap, so side-by-side riders don't steer into each other.
+ const fx=Math.sin(b.heading),fz=-Math.cos(b.heading)
+ let avoid=0,draft=false
+ for(const o of boats){
+  if(o===b)continue
+  const dx=o.x-b.x,dz=o.z-b.z
+  if(dx*dx+dz*dz>625)continue
+  const front=dx*fx+dz*fz
+  if(front< -2||front>22)continue
+  const lat=dz*fx-dx*fz+clamp((o.vz*fx-o.vx*fz)*.18,-1.5,1.5)
+  if(Math.abs(lat)>6)continue
+  if(front>2&&Math.abs(lat)<3.5){
+   draft=true
+   if(!pilot.side)pilot.side=Math.abs(lat)>.8?-Math.sign(lat):Math.sign(pilot.bias)||1
+   avoid+=pilot.side*clamp((22-front)*.3,0,3.7)*clamp(3.5-Math.abs(lat))
+  }
+  if(front<7&&Math.abs(lat)<3.4)avoid-=Math.sign(dz*fx-dx*fz||1)*(3.4-Math.abs(lat))*1.3
+ }
+ const room=Math.min(g.w-5.5,5.3)
+ offset=clamp(offset+clamp(avoid,-3.6,3.6),-room,room)
+ // A vortex can block the racing line. Give up a pickup to dodge if
+ // the escape lane isn't already occupied by an overlapping rider.
+ if(b.dodge&&level&&v>17&&avoid*b.dodge> -1.7){
+  const escape=room*b.dodge
+  offset+=(escape-offset)*(level===2?.95:.66)*clamp((d-8)/14)
+ }
+ const x=aim.x+g.rx*offset,z=aim.z+g.rz*offset
+ const err=wrap(Math.atan2(x-b.x,b.z-z)-b.heading)
+ const bend=Math.abs(wrap(Math.atan2(ahead.x-aim.x,aim.z-ahead.z)-b.heading))
+ const perf=pilot.pace*.65+pilot.sector*.35
+ const pace=b.classic?[25,30,39][level]+perf*4:[33,46,57][level]+perf*5
+ const cut=clamp(1-(.18-level*.08)*bend-.23*Math.max(0,Math.abs(err)-.35),.42,1)
+ // Keep the throttle open during overdrive. The extra pump force follows
+ // the throttle, so a normal cruise-speed governor wastes the pickup.
+ const target=(b.overdrive>0?Math.max(pace,b.classic?45:level===0?51:63):pace)*cut
+ const rush=draft||k>=2*N-2||pilot.sector<.28+.22*pilot.attack
+ const reserve=level===2?.17:level===1?(rush?.27:.56):.85
+ const boost=!b.classic&&k>0&&v>22&&v<56.5&&b.lock<=0&&Math.abs(err)<.19+.115*level&&bend<.25+.23*level&&
+  (b.charge>reserve||b.boost>.43)&&(level===2||rush||(level===1&&k%3===b.id%3))
+ pilot.sliding=level>0&&v>26&&Math.abs(err)>(pilot.sliding?.39:.55)&&Math.abs(b.slip)<10
+ return {turn:clamp(err*(b.classic?2.35:2.95)-b.yaw*.24,-1,1),
+  throttle:boost?1:clamp((target-v)*.24+.81),brake:!boost&&v>target+6?.28:0,slide:pilot.sliding,boost}
 }
 function push(b,nx,nz,depth){
  b.x+=nx*depth;b.z+=nz*depth
@@ -239,6 +302,6 @@ export function tickBoat(b,boats,input,dt,t){
 export function hitGate(b){
  const g=gates[b.passed%N],dx=b.x-g.x,dz=b.z-g.z
  const side=Math.abs(dx*g.rx+dz*g.rz),along=dx*g.fx+dz*g.fz
- return (side<g.w+.7&&along>=-.6&&along<3.4)||(side<g.w*.78&&Math.abs(along)<4&&b.id!==0)
+ return side<g.w+.7&&along>=-.6&&along<3.4
 }
 

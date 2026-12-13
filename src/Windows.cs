@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("WAKE / 破浪")]
 [assembly: AssemblyProduct("WAKE / 破浪")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 internal sealed class WakeGame : Form {
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
@@ -121,7 +121,7 @@ internal sealed class WakeGame : Form {
         await Task.Delay(1700);
         File.AppendAllText(file,await core.ExecuteScriptAsync("wake.report()")+"\n");
         using(var s=File.Create(Path.Combine(suite,"native-menu.jpg")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,s);
-        await core.ExecuteScriptAsync("wake.start('race');wake.drive(true)");
+        await core.ExecuteScriptAsync("wake.start('battle');wake.drive(true)");
         await Task.Delay(7350);
         using(var s=File.Create(Path.Combine(suite,"native-drive.jpg")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,s);
         await Task.Delay(3200);

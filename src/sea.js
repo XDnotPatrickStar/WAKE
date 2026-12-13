@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bands,islands,clamp,swell} from './sim.js'
+import {bands,islands,clamp,swell,mapId,surfZones} from './sim.js'
 
 const daySun=new T.Vector3(.52,.78,-.36).normalize()
 const eveningSun=new T.Vector3(-.116,.141,-1).normalize()
@@ -176,6 +176,7 @@ function makeWake(){
  return {target,centre,draw}
 }
 const vert=`
+uniform int circuit;
 uniform float t;
 uniform vec2 focus;uniform float amplitude;
 uniform sampler2D trail;
@@ -196,6 +197,16 @@ void main(){
  h+=${a}*(s+.15*s*s-.075);
  slope+=${a}*k*cos(u)*(1.+.3*s);
  }`).join('\n')}
+ if(circuit==1){h*=.84;slope*=.84;}
+ if(circuit==2){
+ ${surfZones.map(([x,z,kx,kz,w,a,falloff])=>`{
+  vec2 k=vec2(${kx},${kz}),d=p-vec2(${x},${z});
+  float f=max(0.,1.-dot(d,d)*${falloff});
+  float u=dot(k,d)-t*${w};
+  h+=${a}*f*f*sin(u);
+  slope+=${a}*f*(f*k*cos(u)-4.*${falloff}*d*sin(u));
+ }`).join('\n')}
+ }
  h*=amplitude;slope*=amplitude;crest=h;
  wake=trailAt(p);
  if(dot(p-focus,p-focus)<17000.){
@@ -208,6 +219,7 @@ void main(){
 }`
 const frag=`
 #include <packing>
+uniform int circuit;
 varying vec3 world,shadow;
 varying vec2 slope,wake;
 varying float crest;
@@ -239,6 +251,11 @@ void main(){
  caust+=texture2D(detail,sand.yx*.064+wav*.021-vec2(.008*t,.011*t)).a;
  vec3 deep=mix(vec3(.002,.174,.245),vec3(.002,.048,.137),smoothstep(2.,12.,dep));
  vec3 shallow=mix(vec3(.48,.79,.58),vec3(.015,.625,.56),smoothstep(.1,2.6,dep));
+ if(circuit==1){deep*=vec3(1.,.88,1.2);shallow*=vec3(.78,.85,1.12);}
+ if(circuit==2){
+  deep*=vec3(.9,1.07,.83);
+  shallow=mix(vec3(.18,.39,.29),vec3(.01,.56,.39),smoothstep(.1,2.5,dep));
+ }
  shallow*=.68+.49*floorTex.b+smoothstep(.22,1.11,caust)*.94;
  vec3 col=mix(deep,shallow,exp(-.30*max(0.,dep-1.)/max(.43,-ray.y)));
  col*=.9+.19*dot(n,sun)+.18*crest;
@@ -304,7 +321,7 @@ export function buildSea(scene,renderer,sun){
   sky:fill?.color.clone(),ground:fill?.groundColor.clone(),ambient:fill?.intensity}
  let evening=null,refresh=false
  const mirror=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(800,450),wake=makeWake()
- const uniforms={t:0,dusk:false,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
+ const uniforms={t:0,dusk:false,circuit:mapId,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
  sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:6},()=>new T.Vector4(2000,2000,1,0))}
  for(const k in uniforms)uniforms[k]={value:uniforms[k]}
  const material=new T.ShaderMaterial({uniforms,vertexShader:vert,fragmentShader:frag,side:T.DoubleSide})
@@ -357,5 +374,11 @@ export function buildSea(scene,renderer,sun){
   renderer.clippingPlanes=[];renderer.setRenderTarget(null)
   mesh.visible=true;fx.visible=true
  }
- return {resize,update,setSunset,sunDir}
+ function changeMap(){
+  uniforms.bed.value.dispose()
+  uniforms.bed.value=makeDepth()
+  uniforms.circuit.value=mapId
+  refresh=true
+ }
+ return {resize,update,setSunset,sunDir,changeMap}
 }

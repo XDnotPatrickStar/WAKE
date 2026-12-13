@@ -4,7 +4,7 @@
 <body>
 <canvas id="world"></canvas>
 <div id="menu" hidden>
- <div id="brand"><svg viewBox="0 0 84 36"><path fill="currentColor" d="M0 1h15l7 23L38 1h14l6 22L72 1h12L62 35H48l-6-20-14 20H11z"/></svg><b>珊瑚湾</b><span></span>CORAL BAY</div>
+ <div id="brand"><svg viewBox="0 0 84 36"><path fill="currentColor" d="M0 1h15l7 23L38 1h14l6 22L72 1h12L62 35H48l-6-20-14 20H11z"/></svg><b>群岛巡回赛</b><span></span>ISLAND SERIES</div>
  <div id="actions">
  <button id="sound" title="声音 M"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="M3 2l18 20"/></svg></button>
  <button id="options" title="设置 O"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button>
@@ -18,15 +18,24 @@
  </svg>
  <div><strong>破 浪</strong><small>JET SKI RACING</small></div></div>
  <nav id="modes">
+ <button data-mode="battle"><svg viewBox="0 0 32 32"><path d="M7 8L2 16l9 11m14-3 5-8-8-11"/><path fill="currentColor" stroke="none" d="M16 1h8l-7 12h8L9 32l4-14H6Z"/></svg><b>道具竞速</b><small>RUSH</small><i>❯</i></button>
  <button data-mode="race"><svg viewBox="0 0 32 32"><path d="M5 29L10 4 M9 6q5-4 11-1t10 0l-3 14q-6 2-11-1t-9 1"/><path fill="currentColor" stroke="none" d="M10 6l5-2-1 7-6 2zm9 0 5 1-1 6-5-1zm-5 5 4 1-2 6-4-1zm9 2 5-1-1 7h-6z"/></svg><b>AI 竞速</b><small>RACE</small><i>❯</i></button>
  <button data-mode="time"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="11"/><path d="M13 3h6m-3 0v4m7 2 3-3m-10 12 5-6"/></svg><b>计时赛</b><small>TIME TRIAL</small><i>❯</i></button>
  <button data-mode="free"><svg viewBox="0 0 32 32"><path d="M2 14q4 4 9 0t10 0t9 0M2 21q4 4 9 0t10 0t9 0M4 8q3 2 7-1t10 0t7 1"/></svg><b>自由驾驶</b><small>FREE RIDE</small><i>❯</i></button>
  <button data-mode="trap"><svg viewBox="0 0 32 32"><path d="M3 24a14 14 0 1 1 26 0M5 18h4m14 0h4M16 6v4m-9 0 3 3m6 6 8-10"/><circle cx="16" cy="20" r="2"/></svg><b>极速挑战</b><small>SPEED TRAP</small><i>❯</i></button>
  </nav>
  <div id="desc"></div>
- <div id="courseOptions"><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><b></b></button></div>
+ <div id="courseOptions"><button id="series" title="单场或三站杯赛 X"><kbd>X</kbd><b></b></button><button id="level" title="切换 AI 难度 I"><kbd>I</kbd><b></b></button><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><b></b></button></div>
  </main>
- <footer><div><kbd>↑</kbd><kbd>↓</kbd> 选择模式　 <kbd>ENTER</kbd> 开始　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
+ <aside id="routeSelect">
+  <button class="side" id="prevMap" aria-label="上一张地图"><svg viewBox="0 0 20 32"><path d="M16 3 4 16l12 13"/></svg></button>
+  <button id="atlas" title="查看全部赛道 G">
+   <span id="trace"></span><span id="routeName"><small></small><b></b><span></span></span>
+   <span id="routeKey"><kbd>G</kbd> 赛道</span>
+  </button>
+  <button class="side" id="nextMap" aria-label="下一张地图"><svg viewBox="0 0 20 32"><path d="M4 3l12 13L4 29"/></svg></button>
+ </aside>
+ <footer><div><kbd>↑</kbd><kbd>↓</kbd> 选择模式　 <kbd>←</kbd><kbd>→</kbd> 切换赛道　 <kbd>ENTER</kbd> 开始　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
 </div>
 <div id="radio" hidden>
  <button id="station" title="切换电台或关闭 B">
@@ -40,6 +49,13 @@
  <div id="charge"><div><i></i></div><label><strong>SHIFT</strong> <b>冲刺</b> <span>100%</span></label></div>
  <div id="trapScore" hidden></div>
  <div class="raceinfo"><div id="position"></div><div id="lap"></div></div>
+ <div id="supply" hidden>
+  <div id="slot"><div id="glyph"></div><div><b></b><small></small></div><kbd>E</kbd></div>
+  <div id="aura"></div>
+ </div>
+ <div id="alert" hidden></div>
+ <div id="match" hidden></div>
+ <div id="bots" hidden></div>
  <div id="watch"></div><div id="target"><span></span><b>❯</b></div>
  <div id="notice"></div><div id="count"></div>
  <canvas id="map" width="450" height="450"></canvas>
@@ -48,6 +64,6 @@
 </div>
 <div id="modal" hidden><section><div id="eyebrow"></div><h1></h1><div id="content"></div><div id="buttons"></div></section></div>
 <div id="fps" hidden></div>
-<div id="loading"><strong>WAKE <em>/</em> 破浪</strong><div>正在加载珊瑚湾</div></div>
+<div id="loading"><strong>WAKE <em>/</em> 破浪</strong><div>正在准备赛道</div></div>
 <script>window.onerror=(m,u,l,c,e)=>{document.querySelector('#loading').hidden=false;document.querySelector('#loading div').textContent='启动异常　'+m;console.error(e)}</script>
 <script>/*GAME*/</script></body></html>

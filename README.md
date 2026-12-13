@@ -1,8 +1,24 @@
-# WAKE / 破浪 · 1.1
+# WAKE / 破浪 · 1.2　群岛巡回赛
 
-**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.1.0/WAKE-Windows-x64-v1.1.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
+**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.2.0/WAKE-Windows-x64-v1.2.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
 
 解压完整压缩包后双击 `WAKE.exe`。所有场景、音乐和物理模拟都在本机运行。也可以用 Edge 或 Chrome 直接打开解压后的 `WAKE.html`。
+
+![三条赛道与实际驾驶路线](docs/circuits.jpg)
+
+**第一次玩**　按 Enter 在双环港开赛。按 W 加速、A 和 D 转向，出弯后按住 Shift 冲刺。穿过粉色闪电，用 E 释放道具。可以按 Q 回望对手，再决定何时留下漩涡。
+
+| 赛道 | 单圈 | 驾驶要点 |
+| --- | --- | --- |
+| 珊瑚湾 | 1.81 km | 贴着浅滩过长弯，留意灯塔附近的码头 |
+| 双环港 | 2.23 km | 八字航线在斜拉桥下交叉，沿小地图高亮航线选择出口 |
+| 熔岩峡 | 2.39 km | 连续急弯穿越石拱，在瀑布附近的短浪上提前调整艇身 |
+
+按 **G** 打开选图页，**← / →** 直接切图，**I** 切换 AI 难度，**X** 在单场和三站巡回杯间切换。道具竞速和纯 AI 竞速都能开杯赛。自选首站，其余两站随机排序。积分相同时先比夺冠次数，再比最后一站的名次。
+
+![道具竞速实机画面](docs/rush.jpg)
+
+道具和补给对所有选手开放。浪涌在蓄力后冲击附近选手，漩涡留在艇后，护盾能抵消攻击和解除减速，超频补满能量并增强推进。为保留追赶机会，后排选手抽到超频的概率更高。不同场次改变对手走线、冲刺意愿和抢道时机，玩家与对手共用物理、碰撞和过门判定。
 
 ![日落时分的珊瑚湾竞速实机画面](docs/gameplay.jpg)
 
@@ -12,10 +28,11 @@
 
 | 版本 | 内容 | 获取 |
 | --- | --- | --- |
+| 1.2.0 | 道具竞速、三站巡回杯、双环港、熔岩峡和新版 AI | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.2.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.2.0) |
 | 1.1.0 | 喷射冲刺、8 门极速挑战、反向赛道、日落、3 个离线电台 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.1.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.1.0) |
 | 1.0.0 | 经典动力、六艇竞速、计时赛和自由驾驶 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.0.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.0.0) |
 
-每个标签均保存对应的源码和原始 `dist` 目录。1.0 的模块化游戏源码根据项目历史恢复，两个版本的网页均已重新构建并与各自原始 ZIP 中的 `WAKE.html` 逐字节核对。安装游戏请选择 Release 下的 `WAKE-Windows-x64-*.zip`。
+每个标签均保存对应的源码和原始 `dist` 目录。1.0 的模块化游戏源码根据项目历史恢复，各版本的网页均已重新构建并与各自原始 ZIP 中的 `WAKE.html` 逐字节核对。安装游戏请选择 Release 下的 `WAKE-Windows-x64-*.zip`。
 
 ## 运行与构建
 
@@ -29,6 +46,8 @@
 | 文件 | 功能 |
 | --- | --- |
 | src/sim.js | 100 Hz 固定步进、船体局部阻力、推进、浮力、俯仰、横滚、滑移、碰撞、计时门和 AI 驾驶 |
+| src/tracks.js、src/series.js | 赛道坐标、选图路线、三站积分排名及道具栏 |
+| src/items.js、src/itemFx.js | 道具抽取、使用与 AI 决策、浪涌和漩涡作用范围、批量渲染 |
 | src/sea.js | 海面自适应网格、定向波、半浮点尾流纹理、实时镜面反射、基于深度的折射和焦散、云层环境贴图 |
 | src/effects.js | GPU 水幕与喷溅、边缘速度线、镜头水滴、引擎及多普勒变化、水声和提示音 |
 | src/radio.js | 三个电台、六首分段编曲、实时 Web Audio 乐器、换台过渡和自动续播 |
@@ -45,6 +64,11 @@
 
 ## 验证
 
+- `npm run pace` 在不同的随机种子、地图、方向及难度下进行 54 场六艇比赛。执行 `node tests/pace.mjs 3 classic` 测试经典动力。
+- `npm run items` 验证道具拾取、预警、格挡、受击保护及三张图的正反向比赛。
+- `npm run cup` 在 Edge 中跑完整的三站道具杯赛，检查赛道切换、道具、积分和结算。
+- `node tests/records.mjs` 使用隔离浏览器和模拟存档，验证旧版记录和多条赛道的存档隔离。
+- `node tests/lap.mjs battle hard jet map=2 sunset` 通过实时键盘事件跑日落熔岩峡挑战难度道具赛。将 map 改为 1 跑双环港。
 - `npm test` 连续模拟六艇航行 180 秒。
 - `node tests/handling.mjs` 对比前艇尾浪开启和关闭时的驾驶响应，再覆盖三档难度的完整比赛。
 - `node tests/play.mjs verify full` 用本机 Edge 在 1920 × 1080 验证四种模式、两套动力、电台选择、暂停、幽灵、重试、结算和帧时间。流程中有加速模拟，帧时间采样段按实时速度运行。

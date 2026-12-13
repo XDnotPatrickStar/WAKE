@@ -1,0 +1,54 @@
+// Capture the in-game scenery for the track selector with a director camera.
+// Uses a temporary build so that production code does not contain the camera override.
+import {build} from 'esbuild'
+import {chromium} from 'playwright-core'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const views=[
+ [[-32,16,148,84,6,59,55],[7,10,147,86,7,57,57],[-19,31,180,91,6,23,55],[-10,14,135,115,16,49,52]],
+ [[-27,16,83,165,22,-65,57],[-22,32,27,180,20,-73,59],[55,9,-28,175,21,-54,67],[81,41,28,182,18,-51,66]],
+ [[-7,12,191,7,24,52,61],[10,9,147,5,22,54,64],[8,28,438,150,50,71,63],[468,10,-60,333,27,-15,68]]
+]
+const src=readFileSync('src/main.js','utf8').replace('camera.updateProjectionMatrix();camera.updateMatrixWorld()',`
+ if(window.pov){
+  const [x,y,z,u,v,w,h]=window.pov
+  camera.up.set(0,1,0);camera.position.set(x,y,z);camera.lookAt(u,v,w);camera.fov=h
+  models[0].visible=false
+ }
+ camera.updateProjectionMatrix();camera.updateMatrixWorld()`).replace('const yaw=anchors[mapId][2]+', 'const yaw=(window.yaw??anchors[mapId][2])+')
+const bundle=await build({stdin:{contents:src,resolveDir:resolve('src')},bundle:true,format:'iife',minify:true,loader:{'.jpg':'dataurl'},write:false})
+const html=readFileSync('src/index.html','utf8').replace('/*STYLE*/',()=>readFileSync('src/game.css','utf8')).replace('/*GAME*/',()=>bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
+writeFileSync('tests/director.html',html)
+const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+try{
+ const page=await browser.newPage({viewport:{width:720,height:470}})
+ page.on('pageerror',e=>console.error(e))
+ for(const id of [0,1,2]){
+  await page.goto(pathToFileURL(resolve('tests/director.html')).href+'?test&map='+id)
+  await page.waitForFunction(()=>window.wake&&wake.frames>4)
+  await page.addStyleTag({content:'#menu,#radio{display:none!important}'})
+  const shoot=async name=>{
+   await page.waitForTimeout(270)
+   await page.screenshot({path:'tests/'+name+'.jpg',quality:91})
+  }
+  if(id>0){
+   const anchors=id===1?[[-15,59,1.23],[-12,76,.98],[34,18,1.4]]:[[26,459,.58],[0,224,.21],[436,6,-1.9]]
+   for(const [k,[x,z,yaw]] of anchors.entries()){
+    await page.evaluate(([x,z,yaw])=>{window.yaw=yaw;Object.assign(wake.boats[0],{x,z,heading:yaw+.61})},[x,z,yaw])
+    await shoot('title-'+id+'-'+k)
+   }
+  }
+  for(const [i,a] of views[id].entries()){
+   await page.evaluate(a=>window.pov=a,a)
+   await shoot('view-'+id+'-'+i)
+  }
+  if(id===2){
+   await page.keyboard.press('t')
+   for(const [i,a] of views[id].entries()){
+    await page.evaluate(a=>window.pov=a,a)
+    await shoot('sun-'+id+'-'+i)
+   }
+  }
+ }
+}finally{await browser.close()}

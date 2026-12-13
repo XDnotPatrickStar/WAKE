@@ -1,5 +1,6 @@
 // Reefs, volcanic islands and the marina. All geometry is built once, in metres.
 import * as THREE from 'three'
+import {mapId} from './sim.js'
 
 const { sin, cos, floor, abs, min, max, sqrt, PI, hypot } = Math
 const tau = 2 * PI
@@ -102,19 +103,28 @@ class Batch {
     mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
     scene.add(mesh)
+    return mesh
   }
 }
 
-function canvasMap(w,h,draw) {
-  const c=document.createElement('canvas')
-  c.width=w; c.height=h
-  draw(c.getContext('2d'),rng(5271))
+// Procedural paints are deterministic. Keep their source pixels across map
+// switches, but create fresh, disposable GPU resources for the active course.
+const paintSources=new Map()
+function canvasMap(key,w,h,draw) {
+  let c=paintSources.get(key)
+  if(!c){
+    c=document.createElement('canvas')
+    c.width=w; c.height=h
+    draw(c.getContext('2d'),rng(5271))
+    paintSources.set(key,c)
+  }
   const m=new THREE.CanvasTexture(c)
   m.colorSpace=THREE.SRGBColorSpace
   m.anisotropy=4
   return m
 }
-function materials() {
+let grainSource
+function granite() {
   // Seamless granite detail. The same noise tile breaks up sand, basalt and grass.
   const data=new Uint8Array(256*256*4)
   for(let z=0;z<256;z++) for(let x=0;x<256;x++) {
@@ -125,13 +135,17 @@ function materials() {
     data[p+2]=255*(.55*f(4)+.45*f(16))
     data[p+3]=255
   }
-  const grain=new THREE.DataTexture(data,256,256)
+  return data
+}
+function materials() {
+  const grain=new THREE.DataTexture(grainSource??=granite(),256,256)
   grain.wrapS=grain.wrapT=THREE.RepeatWrapping
   grain.generateMipmaps=true
   grain.minFilter=THREE.LinearMipmapLinearFilter
   grain.magFilter=THREE.LinearFilter
   grain.needsUpdate=true
   const land=new THREE.MeshLambertMaterial({vertexColors:true})
+  land.addEventListener('dispose',()=>grain.dispose())
   land.onBeforeCompile = shader=>{
     shader.uniforms.reefNoise={value:grain}
     const vary='varying vec3 reefPos, reefN;\n'
@@ -140,6 +154,13 @@ function materials() {
     shader.fragmentShader=vary+'uniform sampler2D reefNoise;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>',`#include <color_fragment>
       vec3 q = normalize(reefN); q *= q;
+      if(diffuseColor.r>1.18){
+        vec2 seam=vec2((reefPos.x+reefPos.z)*.061,reefPos.y*.22);
+        float crust=texture2D(reefNoise,seam).r;
+        float heat=smoothstep(1.36,3.41,diffuseColor.r+4.*(crust-.52));
+        totalEmissiveRadiance+=mix(vec3(.51,.016,.004),vec3(2.19,.48,.012),heat)*smoothstep(.32,.52,crust);
+        diffuseColor.rgb=vec3(.21,.021,.005);
+      }
       vec3 p = reefPos * vec3(.046,.035,.046);
       vec3 n = texture2D(reefNoise,p.zy).rgb*q.x + texture2D(reefNoise,p.xz).rgb*q.y + texture2D(reefNoise,p.xy).rgb*q.z;
       float beach = smoothstep(.43,.76,diffuseColor.r)*smoothstep(.22,.55,diffuseColor.g);
@@ -155,7 +176,7 @@ function materials() {
   }
   const solid=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})
   // One bowed, pinnate leaf texture wrapped over the 3D midrib.
-  const leaf=canvasMap(256,768,(ctx,r)=>{
+  const leaf=canvasMap('palm',256,768,(ctx,r)=>{
     ctx.fillStyle='#e7edba'
     ctx.beginPath(); ctx.moveTo(125,768); ctx.lineTo(131,768); ctx.lineTo(128,1); ctx.fill()
     for(let i=0;i<52;i++) for(const side of [-1,1]) {
@@ -171,7 +192,7 @@ function materials() {
     }
   })
   const frond=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,map:leaf,alphaTest:.37})
-  const bush=canvasMap(1024,512,(ctx,r)=>{
+  const bush=canvasMap('canopy',1024,512,(ctx,r)=>{
     // Interlocking overlapping crowns, painted back to front with sunlit tips.
     for(let tree=0;tree<2;tree++) {
       ctx.save()
@@ -197,10 +218,12 @@ function materials() {
   return {land,solid,frond,canopy}
 }
 
-function terrain(batch,o,rnd,remote) {
+function terrain(batch,o,rnd,remote,volcano) {
   const {r,h,x,z}=o
   const n=max(27,Math.round((remote?.88:2)*r)), m=max(12,Math.round((remote?.33:.71)*r))
   const a0=tau*rnd(), seed=100*rnd()
+  const cosine=Float64Array.from({length:n},(_,i)=>cos(tau*i/n))
+  const sine=Float64Array.from({length:n},(_,i)=>sin(tau*i/n))
   const ns=(u,v,s)=>noise(u*s+seed,v*s+seed)
   const peaks=[]
   const count=r>35?6:3
@@ -209,6 +232,13 @@ function terrain(batch,o,rnd,remote) {
     peaks.push([cos(a)*d,sin(a)*d,i===0?1:.3+rnd()*.52,i===0?.53:.23+rnd()*.24])
   }
   function sample(u,v,d) {
+    if(volcano){
+      const spurs=sin(27*Math.atan2(v,u)+d*11+ns(u,v,5)*4.2)
+      const summit=fade(0,.124,d)
+      const scar=(ns(u,v,7)-.5)*11+(ns(v,u,32)-.5)*5
+      const cone=h*max(0,1.15-1.3*d)**1.47-32*(1-summit)
+      return (max(0,cone+scar+spurs*3.2)+1.2)*fade(1.04,.76,d)
+    }
     const warpX=(ns(u,v,4)-.5)*.27+(ns(u,v,16)-.5)*.085
     const warpZ=(ns(v,u,6)-.5)*.23+(ns(v,u,13)-.5)*.083
     let k=0
@@ -228,7 +258,7 @@ function terrain(batch,o,rnd,remote) {
   const radius=j=>j<=m?j/m:1+.045*(j-m)
   const at=(i,j)=>j*n+((i%n+n)%n)
   for(let j=0;j<=m+1;j++) for(let i=0;i<n;i++) {
-    const a=tau*i/n,d=radius(j),u=cos(a)*d,v=sin(a)*d
+    const d=radius(j),u=cosine[i]*d,v=sine[i]*d
     const y=j<=m?sample(u,v,d):-3.7
     batch.push([x+u*r,y,z+v*r],0)
     if (j>0) {
@@ -251,7 +281,18 @@ function terrain(batch,o,rnd,remote) {
     const ground=mix(stone,jungle,moss)
     const sand=mix(0xc09566,0xffedc5,fade(.04,.71,y))
     const beach=r>=19?fade(.764,.874,d+.065*(patches-.5))*(1-fade(2.6,4.5,y)):0
-    const col=tint(mix(ground,sand,beach),(.92+rnd()*.155)*(1-min(.56,max(0,ao*.078))))
+    let col=tint(mix(ground,sand,beach),(.92+rnd()*.155)*(1-min(.56,max(0,ao*.078))))
+    if(mapId===2){
+      col=mix(tint(col,.51),0x375446,.19)
+      if(volcano){
+        const theta=tau*i/n
+        const fissure=theta*6+d*3.37+.37*sin(17*d)+.46*ns(a,b,16)
+        const molten=fade(.33,.044,abs(sin(fissure)))*fade(.84,.38,d)
+        const heat=max(molten,fade(.157,.087,d))
+        col=mix(col,0x312533,.85*fade(.81,.39,d))
+        if(heat>0)col=add(col,scale([3.39,.22,.004],heat))
+      }
+    }
     for(let l=0;l<3;l++) batch.c[k+l]=col[l]
   }
   // Use barycentric coordinates on the actual triangles at steep edges.
@@ -466,21 +507,303 @@ function pier(b,d,rnd) {
   }
 }
 
+
+// Working container port. Quay dimensions match the stadium-shaped collision
+// volumes used by the simulation. Crane arms are high enough to race underneath.
+function buildPort(scene,mats,docks){
+  let b=new Batch()
+  const lights=new Batch(),tram=new Batch(),rnd=rng(3930)
+  const paint=[0xe34631,0x058ea2,0x15538a,0xe8a617,0xff7328,0xc4cbd2]
+  const steel=0x3b5461,smoke=0x213445,yellow=0xffb315,aqua=0x15e6ea,rust=0xea461a
+  function container(f,a,x,y,z){
+    const color=paint[floor(rnd()*paint.length)]
+    const box=(dx,dy,dz,w,h,d,c)=>b.box(f(x+dx,y+dy,z+dz),w,h,d,c,a)
+    box(0,0,0,2.43,2.61,11.91,color)
+    for(const s of [-1,1]){
+      for(let j=-7;j<=7;j++){
+        const p=(dy,v)=>f(x+1.232*s,y+dy,z+j*.74+v)
+        b.face(p(-1.16,-.15),p(-1.16,.15),p(1.16,.15),p(1.16,-.15),tint(color,.62))
+      }
+      for(const dx of [-.82,.82])box(dx,0,5.98*s,.061,2.33,.075,0xd5d2c6)
+      box(.33,.56,5.98*s,.54,.26,.034,white)
+    }
+  }
+  for(const [i,d] of docks.entries()){
+    const {x,z,length:l,width:w,angle:a}=d,f=frame([x,0,z],a)
+    const sign=i===0?1:-1
+    const box=(x,y,z,w,h,d,c)=>b.box(f(x,y,z),w,h,d,c,a)
+    box(0,-.31,0,w,5.15,l,0x536470)
+    box(0,2.17,0,w+.23,.51,l,0xb7b0a4)
+    for(const side of [-1,1]){
+      b.rod(f(0,-3,l*.5*side),f(0,2.42,l*.5*side),w/2,0x758594,24)
+      box(side*(w*.5+.08),.81,0,.22,.76,l,smoke)
+      box(side*(w*.5+.08),1.62,0,.24,.15,l,yellow)
+      box(side*(w*.5-1),2.46,0,.25,.12,l,white)
+      for(let k=-l/2;k<l/2;k+=5.5){
+        box(side*(w*.5+.12),.53,k,.68,3.09,.92,0x242d37)
+        box(side*(w*.5+.12),1.73,k,.71,.33,.94,yellow)
+      }
+    }
+    for(let p=-l/2+7;p<l/2-6;p+=12.6)for(let col=0;col<3;col++){
+      const rows=1+floor(2.6*rnd())
+      for(let level=0;level<rows;level++)container(f,a,sign*(2.92*col-10),3.76+level*2.68,p)
+    }
+    // Trussed lifting gantry with stays, spreader, suspended load and cab.
+    const t=i===0?-20:i===1?14:0, c=i%2?yellow:rust
+    const arm=(p,q,r,col)=>b.rod(f(sign*p[0],p[1],t+p[2]),f(sign*q[0],q[1],t+q[2]),r,col)
+    for(const side of [-1,1]){
+      const dz=side*6
+      for(const dx of [1,10]){
+        box(sign*dx,3.15,t+dz,1.64,1.53,4,steel)
+        arm([dx,3,dz],[6+(dx-5.5)*.52,22,dz*.27],.92,c)
+      }
+      box(sign*5.8,12,t+dz*.64,8.1,.59,.95,c)
+      arm([5,24,side],[6,37,side],.69,c)
+      arm([6,37,side],[-13,24,side],.14,steel)
+      arm([6,37,side],[36,24,side],.14,steel)
+      arm([6,37,side],[23,24,side],.12,steel)
+      box(sign*13,22,t+side*1.68,57,.95,.48,c)
+      box(sign*13,24.4,t+side*1.68,57,.39,.42,c)
+      for(let j=-15;j<40;j+=2)arm([j,(j+15)%4===0?22:24.4,side*1.68],[j+2,(j+15)%4===0?24.4:22,side*1.68],.17,c)
+    }
+    box(6*sign,37,t,2.1,.7,3.2,white)
+    box(-11*sign,22.64,t,6.8,4.2,4.7,steel)
+    box(9*sign,20.22,t,3.8,3.45,5,white)
+    box(9*sign,20.47,t,3.94,1.74,5.14,0x0e536c)
+    const reach=i===0?37:i===1?31:27
+    box(reach*sign,21.52,t,4.6,.68,4.3,smoke)
+    for(const dx of [-1,1])for(const dz of [-1.6,1.6])arm([reach+dx,21.5,dz],[reach+dx,16,dz*2.4],.056,steel)
+    box(sign*reach,15.85,t,2.6,.51,11.33,yellow)
+    container(f,a,sign*reach,14.26,t)
+    b.finish(scene,mats.solid,'Container terminal '+i)
+    b=new Batch()
+  }
+
+  // The double-sided cable-stayed viaduct straddles both crossing approaches.
+  const X=178.5,Z=-50
+  b.box([X,18,Z],15,2.4,352,0xd4dbd9)
+  b.box([X,16.74,Z],11,.95,352,steel)
+  for(let j=-20;j<=20;j++){
+    b.box([X,16.32,Z+8.4*j],13.4,.85,.68,0x667e8d)
+    if(j%2===0)lights.box([X,15.86,Z+8.4*j],6.4,.09,.29,0xffeda9)
+  }
+  for(let j=-2;j<=2;j++)b.box([X+j*2.9,16.34,Z],.38,1.48,352,0x233c4c)
+  for(const s of [-1,1]){
+    const x=X+s*6.76
+    b.box([x,19.6,Z],.69,1.1,352,rust)
+    lights.box([x+s*.36,19.87,Z],.058,.18,352,0xffcd47)
+    b.box([X+s*1.25,19.49,Z],.3,.29,352,smoke)
+    for(const dir of [-1,1]){
+      const z=Z+dir*99
+      const foot=[X+s*10,18,z],head=[X+s*1.66,66,z]
+      b.rod([X+s*10,-2,z],foot,2.98,white,8,2.3)
+      b.rod(foot,head,2.3,rust,8,1.01)
+      b.rod([X+s*10,18,z+1],[X+s*1.66,66,z+1],.27,white)
+      b.box([X,67,z],6,2,2.7,white)
+      b.box([X,12,z],25,3.5,5.5,white)
+      b.box([X,20,Z+dir*161],13,6,30,steel)
+      b.box([X,24,Z+dir*161],15,2,32,white)
+      for(let j=0;j<10;j++)for(const side of [-1,1]){
+        const start=[X+s*(2.36+.34*j),64-1.68*j,z]
+        const d=(13+(9-j)*8.45)*(dir===side?.73:1)
+        b.rod(start,[x,19.6,z+side*d],.112,white,5)
+      }
+    }
+  }
+  // A short shuttle actually traverses the bridge so the crossing has a moving landmark.
+  for(let i=-1;i<=1;i++){
+    const p=i*13.6
+    tram.box([X,21.4,p],3.49,3.38,13.1,white)
+    tram.box([X,21.9,p],3.52,1.36,13.14,0x073447)
+    tram.box([X,20.58,p],3.56,.51,13.18,aqua)
+    for(let j=-2;j<=2;j++)tram.box([X,21.91,p+j*2.39],3.62,1.4,.19,0x112632)
+  }
+  b.finish(scene,mats.solid,'Twin Port · skyway')
+  lights.finish(scene,new THREE.MeshBasicMaterial({vertexColors:true}),'Skyway markers',false)
+  const shuttle=tram.finish(scene,mats.solid,'Harbour express')
+  shuttle.matrixAutoUpdate=true
+  return t=>{shuttle.position.z=Z+137*sin(t*.218)}
+}
+
+// Full-height window bays use repeating UVs and reflect the scene probe.
+function portGlass(){
+  const windows=canvasMap('glass',256,512,(c,r)=>{
+    c.fillStyle='#36566b'; c.fillRect(0,0,256,512)
+    for(let i=0;i<8;i++)for(let j=0;j<16;j++){
+      const x=i*32,y=j*32
+      c.fillStyle=r()<.1?'#eec591':r()<.17?'#63809d':r()<.36?'#a5c7d4':'#d3e5ed'
+      c.fillRect(x+1,y+2,30,28)
+      c.fillStyle='rgba(27,72,103,.40)'
+      c.fillRect(x+1,y+2,30,6)
+      c.fillStyle='rgba(247,253,255,.6)'
+      c.fillRect(x,30+y,32,2)
+    }
+  })
+  windows.wrapS=windows.wrapT=THREE.RepeatWrapping
+  return new THREE.MeshStandardMaterial({map:windows,vertexColors:true,metalness:.33,roughness:.22})
+}
+
+// Blue curtain walls, wraparound balconies and tower roof machinery. Hold
+// the station and bridge axes clear down the centre of the two built-up islands.
+function skyline(scene,b,o,rnd,material){
+  const dark=0x24425c,facades=new Batch(true)
+  for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+    if(j===0||hypot(j,k)>2.47)continue
+    const x=o.x+j*o.r*.282+3*rnd(),z=o.z+k*o.r*.275
+    const h=17+47*rnd()**2+(Math.abs(j)===1&&k===0?42:0)
+    const w=11+7*rnd(),d=11+8*rnd(),glass=mix(0x3478ae,0xc6f1f6,rnd())
+    const corners=[[x-w/2,z+d/2],[x+w/2,z+d/2],[x+w/2,z-d/2],[x-w/2,z-d/2]]
+    for(let i=0;i<4;i++){
+      const [a,c]=corners[i],[A,C]=corners[(i+1)%4],u=(i%2?d:w)/17,v=h/46
+      const l=facades.push([a,0,c],tint(glass,.43),0,0)
+      facades.push([A,0,C],tint(glass,.43),u,0)
+      facades.push([A,h,C],glass,u,v)
+      facades.push([a,h,c],glass,0,v)
+      facades.i.push(l,l+1,l+2,l,l+2,l+3)
+    }
+    b.box([x,h,z],w+.75,1,d+.75,white)
+    b.box([x,h+1.37,z],w*.52,2.31,d*.69,dark)
+    b.box([x,5,z],w+3.4,6,d+3.1,dark)
+    b.box([x,8,z],w+4.1,.44,d+3.7,white)
+    for(let i=11.5;i<h;i+=(j+k)%2?11.5:5.75)b.box([x,i,z],w+1.21,.41,d+1.21,i%2>.5?white:dark)
+    for(const s of [-1,1])for(const t of [-1,1])b.box([x+s*w*.48,h*.5,z+t*d*.48],.91,h,.91,white)
+    if(h>52){
+      b.rod([x,h,z],[x,h+13,z],.51,white,6,.12)
+      b.rod([x,h+12,z],[x,h+14,z],.21,red,6)
+    }
+  }
+  facades.finish(scene,material,'Harbour skyline')
+}
+
+
+// Twin eroded arches use the same narrow passages as the standing wave sets.
+// Both spring points are on the solid islands; the centre has 25+ m of headroom.
+function buildCaldera(scene,mats,o){
+  const rnd=rng(6391),cliffs=new Batch(),falls=new Batch(true),tips=new Batch(true)
+  const mist=[]
+  function arch(x,z,yaw,span,dir){
+    const f=frame([x,0,z],yaw),segments=64,sides=32
+    const start=cliffs.v.length/3,crowns=[]
+    const crest=u=>8+26*sqrt(max(0,1-u*u))
+    for(let k=0;k<=segments;k++){
+      const t=PI*k/segments,u=-cos(t),y=crest(u)-13*abs(u)**32
+      const radius=8.8+2.5*cos(t*3.9)+3.5*u*u
+      for(let j=0;j<sides;j++){
+        const a=tau*j/sides
+        const r=radius*(.85+.35*noise(31*u,4*sin(a))+.12*cos(a*3+t*7))
+        const dx=cos(a)*r*u,dy=r*cos(a)*sin(t),dz=r*sin(a)
+        const c=mix(0x282633,0x81715e,rnd()*.4+.44*fade(-5,7,dy))
+        cliffs.push(f(span*u+dx,y+dy,1.35*dz),tint(c,.87+.21*sin(y+dy)))
+        if(k>0){
+          const l=start+k*sides+j,r=start+k*sides+(j+1)%sides
+          cliffs.i.push(l-sides,r-sides,l,l,r-sides,r)
+        }
+      }
+      if(k%2===1&&abs(u)<.92){
+        const p=f(span*u,y+radius*.83,4*rnd()-2)
+        crowns.push(p)
+        for(let i=0;i<3;i++)shrub(tips,off(p,rnd()*5-2.5,2.1,rnd()*5-2.5),3.36,3.27,rnd,0x639528)
+      }
+    }
+    // Append the rock vertices only after completing the indexed arch grid.
+    for(const p of crowns)rock(cliffs,p,3.63,1+rnd()*4.21,4.65,rnd()*PI,rnd)
+    // Curtains split into thinner streams over the lip. UVs scroll with
+    // increasing world speed towards the bottom to mimic falling water.
+    for(const s of [-1,1]){
+      const x=s*(span-10),z=dir*3
+      const top=crest(x/span)+5
+      const width=s===dir?13:8
+      const drop=(u,v)=>f(x+u*width*(1.06+.36*v)+.52*sin(u*9+v*5),top-(top+2)*v*v,z+dir*(2+14*v+1.1*cos(6*u)))
+      const rows=18,cols=24
+      for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+        const v=i/rows,u=j/cols-.5
+        const c=mix(0x8fe3e5,0xffffff,.41+.59*v)
+        const id=falls.push(drop(u,v),c,u+.5,1-v)
+        if(i>0&&j>0)falls.i.push(id-cols-2,id-cols-1,id,id-cols-2,id,id-1)
+      }
+      for(let j=0;j<5;j++)mist.push(f(x+(rnd()-.5)*width,1,z+dir*(15+3*rnd())))
+    }
+  }
+  arch(0,71,.406,48,1)
+  arch(366,-14,.046,44,-1)
+  cliffs.finish(scene,mats.land,'Basalt spans')
+  tips.finish(scene,mats.canopy,'Arch crowns',false)
+  const sheet=canvasMap('waterfall',256,512,(ctx,r)=>{
+    for(let j=0;j<1800;j++){
+      const x=r()*256,y=r()*512,len=32+r()*160
+      const a=(.025+r()*.36)*sin(x*PI/256)*(.68+.32*sin(x*.17))
+      ctx.fillStyle='rgba(234,255,255,'+a+')'
+      for(const q of [y,y-512])ctx.fillRect(x,q,1+4*r(),len)
+    }
+  })
+  sheet.wrapT=THREE.RepeatWrapping
+  const cascade=new THREE.MeshBasicMaterial({map:sheet,vertexColors:true,transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true})
+  falls.finish(scene,cascade,'Spillways',false)
+  const puff=canvasMap('smoke',128,128,ctx=>{
+    const pixels=ctx.createImageData(128,128)
+    for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+      const x=i/64-1,z=j/64-1
+      const n=noise(3*x+6,3*z)+noise(8*x,8*z)*.46+noise(19*x,19*z)*.16
+      pixels.data.set([255,255,255,255*sat((1-hypot(x,z))*n*1.73-.07)],4*(i+j*128))
+    }
+    ctx.putImageData(pixels,0,0)
+  })
+  // Small billboard pools, shared maps, continuous time even during a replay.
+  const sprites=[]
+  for(let j=0;j<12+mist.length;j++){
+    const mat=new THREE.SpriteMaterial({map:puff,transparent:true,depthWrite:false})
+    const mesh=new THREE.Sprite(mat)
+    scene.add(mesh)
+    sprites.push({mesh,origin:mist[j-12],phase:j<12?j/12:rnd()})
+  }
+  return t=>{
+    sheet.offset.y=t*.677
+    for(const {mesh,origin,phase} of sprites){
+      const u=(phase+t*(origin?.577:.061))%1
+      const radius=origin?6+10*u:34+70*u
+      if(origin){
+        mesh.position.set(origin[0]+3*u,origin[1]+6*u,origin[2]+3*u)
+        mesh.material.opacity=.58*sin(PI*u)
+      }else{
+        mesh.position.set(o.x+u*u*83+10*sin(phase*42),o.h+u*117,o.z+u*32+8*cos(phase*23))
+        mesh.material.color.setHex(u<.12?0xff8d36:0x67575c)
+        mesh.material.opacity=.88*fade(0,.13,u)*(1-fade(.36,1,u))
+      }
+      mesh.material.rotation=phase*7+u
+      mesh.scale.set(radius,radius,1)
+    }
+  }
+}
+
 function populate(scene,o,index,mats) {
   const rnd=rng((o.seed || (index+1)*4217) ^ 358621)
   const b=new Batch(),land=new Batch(),foliage=new Batch(true),leaf=new Batch(true)
-  const remote=index>=25
-  const point=terrain(land,o,rnd,remote)
+  const remote=index>=(mapId===2?27:mapId===1?16:25)
+  const volcano=mapId===2 && index===0
+  const point=terrain(land,o,rnd,remote,volcano)
   const {r,h}=o
+  const city=mapId===1 && index<2
+  if(city){
+    skyline(scene,b,o,rnd,mats.glass)
+    // Framed by low, irregular waterfront greenery below the high-rise district.
+    for(let j=0;j<46;j++){
+      const a=tau*(j+rnd()*.4)/46,d=.82+rnd()*.095
+      if(Math.abs(cos(a)*o.r+o.x-178.5)<14)continue
+      const p=point(a,d)
+      if(j%3===0)palm(b,leaf,p,a+rnd()-.5,7.5+rnd()*4,rnd)
+      shrub(foliage,p,3.4,2.6,rnd,0x78a23b)
+      point.shadow(a,d,p,3.7,.84)
+    }
+  }
   const beacon=2.61
-  const byBeacon=(a,d)=>index===0 && d>.695 && cos(a-beacon)>.995
+  const byBeacon=(a,d)=>mapId===0 && index===0 && d>.695 && cos(a-beacon)>.995
   const occupied=[]
   function reserve(p,radius) {
     if(occupied.some(([q,n])=>hypot(q[0]-p[0],q[2]-p[2])<n+radius))return false
     occupied.push([p,radius])
     return true
   }
-  if (index===0) {
+  if (mapId===0 && index===0) {
     const p=point(beacon,.867)
     lighthouse(b,p)
     reserve(p,7.7)
@@ -491,7 +814,7 @@ function populate(scene,o,index,mats) {
     }
   }
   // Beach club, small settlements and strings of parasols on the sheltered bays.
-  const resorts=[[2.34,2.89],[2.84],[.25],[1.76],[.28],[.64],[],[],[],[2.94],[],[-.72]][index]||[]
+  const resorts=mapId===2||mapId===1&&index<4?[]:[[2.34,2.89],[2.84],[.25],[1.76],[.28],[.64],[],[],[],[2.94],[],[-.72]][index]||[]
   const paint=[0x10bfbc,0xff7355,0xffc841,0x06a9cf]
   for (const shore of resorts) {
     const n=r>76?(shore>2.5?2:3):1
@@ -520,11 +843,12 @@ function populate(scene,o,index,mats) {
       }
     }
   }
-  if (r>=19) {
+  if (r>=19 && !city) {
     // Dark understory and irregular overlapping crown silhouettes. Leave the
     // near-vertical streaks of bare rock visible through the higher treeline.
     for(let i=0;i<r*r*(remote?.066:.248);i++) {
       const a=tau*rnd(),d=.83*sqrt(rnd())
+      if (volcano&&d<.67)continue
       const p=point(a,d),[x,y,z]=p
       const slope=abs(y-point(a,d+.027)[1])/(.027*r)
       if (slope>2.27+rnd()*1.5 || byBeacon(a,d)) continue
@@ -546,7 +870,7 @@ function populate(scene,o,index,mats) {
         if(d<.876) shrub(foliage,base,2.4,1.85,rnd,0x76af28)
       }
     }
-  } else if (r>6 && index%3===0) {
+  } else if (!city && r>6 && index%3===0) {
     palm(b,leaf,point(tau*rnd(),.48),rnd()*tau,7.2,rnd)
   }
   // Wave-worn boulder clusters occupy the same collision footprint as the shore.
@@ -565,9 +889,9 @@ function populate(scene,o,index,mats) {
       }
     }
   }
-  if(!remote && r>=19) for(let j=0;j<r*.56;j++) {
+  if(!city && !remote && r>=19) for(let j=0;j<r*.56;j++) {
     const a=rnd()*tau,d=.29+rnd()*.5,size=1.6+rnd()*r*.043
-    if(!byBeacon(a,d)) {
+    if(!byBeacon(a,d)&&(!volcano||d>.69)) {
       const p=point(a,d)
       rock(land,p,size,size*(1.28+rnd()),size*.8,a,rnd)
       point.shadow(a,d,p,size*1.72,.84)
@@ -582,10 +906,13 @@ function populate(scene,o,index,mats) {
 
 export function buildIslands(scene, islands, docks=[]) {
   const mats=materials()
+  if(mapId===1)mats.glass=portGlass()
   islands.forEach((o,i)=>populate(scene,o,i,mats))
+  if(mapId===1)return buildPort(scene,mats,docks)
   for(let i=0;i<docks.length;i++) {
     const deck=new Batch()
     pier(deck,docks[i],rng(632+i))
     deck.finish(scene,mats.solid,'Pier '+i)
   }
+  if(mapId===2)return buildCaldera(scene,mats,islands[0])
 }

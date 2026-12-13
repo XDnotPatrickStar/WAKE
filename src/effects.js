@@ -691,6 +691,14 @@ function createSound() {
   function cue(name) {
     if(!ctx)return;
     switch(name) {
+      case 'get':
+        [740,1108,1480].forEach((n,i)=>tone(n,n*1.02,.14,.22,i*.047,'triangle'));
+        break;
+      case 'use': tone(139,695,.20,.32,0,'triangle');tone(278,1112,.10,.27,.03);break;
+      case 'warn': tone(812,609,.146,.15,0,'triangle');tone(812,609,.146,.15,.16,'triangle');break;
+      case 'score': tone(622,622,.11,.13);tone(932,932,.13,.23,.07);break;
+      case 'hit': burst(wash,.82,.45);tone(235,60,.25,.29,0,'triangle');break;
+      case 'block': tone(930,1220,.13,.27);tone(1220,1750,.08,.25,.04);break;
       case 'select': tone(760,1130,.096,.098); tone(1340,1320,.043,.14,.027); break;
       case 'tick': tone(554,550,.19,.23,0,'triangle'); tone(1108,1100,.061,.17); break;
       case 'go': tone(1108,1108,.22,.58,0,'triangle'); tone(1661,1650,.079,.54); break;

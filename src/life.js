@@ -1,12 +1,19 @@
 import * as T from 'three'
-import {sea} from './sim.js'
+import {sea,mapId} from './sim.js'
 
 // Length is measured between the centres of the two rounded collision caps.
-export const moorings=[
+const harbours=[[
   [-186,-28,.38,10,7.5],[166,-463,1.95,10,7.5],
   [592,71,-.34,18,6.3],[522,394,.34,10,7.5],
   [64,504,1.26,18,6.3],[-173,261,.74,10,7.5]
-].map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
+],[
+  [-46,26,.1,18,6.3],[-79,-127,.45,10,7.5],[425,133,.25,18,6.3],
+  [384,-331,-.17,10,7.5],[69,358,1.32,18,6.3],[347,271,1.2,10,7.5]
+],[
+  [-171,69,.73,10,7.5],[147,392,.75,10,7.5],[-47,-311,.9,18,6.3],
+  [487,298,.29,10,7.5],[25,227,.45,18,6.3],[270,-253,.61,10,7.5]
+]]
+export let moorings=[]
 const {sin,cos,PI}=Math
 const ivory=0xfffdf0,navy=0x113047,glass=0x1a485c,teak=0xc59059
 const paint=[0xff5340,0x02c4bc,0xff9b18,0x165ac9,0xf84f35,0xffb516]
@@ -124,8 +131,12 @@ function vessel(i,material) {
 // flex at different rates in short bouts of flapping between long glides.
 function gulls(scene) {
   const birds=[]
-  for(const [x,y,z,r,n] of [[-73,22,-19,41,5],[127,26,-331,48,4],[439,19,318,51,5],
-    [313,32,-68,33,3],[61,15,158,27,2],[-47,10,255,32,1]]) {
+  const routes=[
+    [[-73,22,-19,41,5],[127,26,-331,48,4],[439,19,318,51,5],[313,32,-68,33,3],[61,15,158,27,2],[-47,10,255,32,1]],
+    [[46,27,-36,37,4],[231,33,-332,42,4],[346,18,252,33,6],[366,38,-102,25,4],[-18,16,268,22,2]],
+    [[-37,35,-18,31,5],[104,33,-359,43,4],[484,24,181,34,6],[377,21,-72,22,4],[14,28,179,19,2]]
+  ]
+  for(const [x,y,z,r,n] of routes[mapId]) {
     for(let j=0;j<n;j++) birds.push([x,y+j*1.85,z,r+j*2.34,j*4.15+n,1.25+j*.054])
   }
   const verts=new Float32Array(birds.length*30*3),colors=[],indices=[]
@@ -175,6 +186,7 @@ function gulls(scene) {
 }
 
 export function buildLife(scene) {
+  moorings=harbours[mapId].map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const fleet=moorings.map((p,i)=>{
     const mesh=vessel(i,material)
