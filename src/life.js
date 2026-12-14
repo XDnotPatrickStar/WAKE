@@ -18,7 +18,7 @@ const harbours=[[
 ],[
   [-38,101,.74,10,7.5],[-80,-412,1.75,18,6.3],[399,-149,-.31,10,7.5],
   [632,141,.12,18,6.3],[406,374,1.57,18,6.3],[180,260,.44,10,7.5]
-]]
+],[]]
 export let moorings=[]
 const {sin,cos,PI}=Math
 const ivory=0xfffdf0,navy=0x113047,glass=0x1a485c,teak=0xc59059
@@ -156,7 +156,8 @@ function gulls(scene) {
     [[46,27,-36,37,4],[231,33,-332,42,4],[346,18,252,33,6],[366,38,-102,25,4],[-18,16,268,22,2]],
     [[-37,35,-18,31,5],[104,33,-359,43,4],[484,24,181,34,6],[377,21,-72,22,4],[14,28,179,19,2]],
     [], // the city runs after dark
-    [[-4,18,101,22,4],[-157,42,-292,22,5],[221,27,-155,18,3],[508,28,-368,24,5],[574,41,174,21,5],[312,21,203,24,4]]
+    [[-4,18,101,22,4],[-157,42,-292,22,5],[221,27,-155,18,3],[508,28,-368,24,5],[574,41,174,21,5],[312,21,203,24,4]],
+    [[2,18,37,15,6],[113,12,-34,12,5],[214,24,-311,15,5],[465,24,45,28,5],[134,19,264,21,6]]
   ]
   for(const [x,y,z,r,n] of routes[mapId]) {
     for(let j=0;j<n;j++) birds.push([x,y+j*1.85,z,r+j*2.34,j*4.15+n,1.25+j*.054])
@@ -164,7 +165,8 @@ function gulls(scene) {
   const verts=new Float32Array(birds.length*30*3),colors=[],indices=[]
   for(const [i] of birds.entries()) {
     const k=i*30
-    for(let j=0;j<30;j++) colors.push(...new T.Color(j===5?0xf1b232:j>=6&&(j-6)%12>=9?0x283b4b:j>=6?0xd7e1e6:0xfefefe).toArray())
+    const macaw=j=>j===5?0x271d18:j>=6&&(j-6)%12>=6?0x147de9:j>=6&&(j-6)%12>=3?0xffcf26:i%3===0?0x0edfb2:0xff3925
+    for(let j=0;j<30;j++) colors.push(...new T.Color(mapId===5?macaw(j):j===5?0xf1b232:j>=6&&(j-6)%12>=9?0x283b4b:j>=6?0xd7e1e6:0xfefefe).toArray())
     for(let j=0;j<4;j++)indices.push(k+j,k+(j+1)%4,k+4,k+j,k+5,k+(j+1)%4)
     for(let s=0;s<2;s++)for(let j=0;j<3;j++){
       const b=k+6+s*12+j*3
@@ -194,7 +196,7 @@ function gulls(scene) {
         pos.setXYZ(i++,x+size*(c*u-s*w),y+size*(v+u*bank),z+size*(s*u+c*w))
       }
       put(-.089,0,0);put(0,-.075,0);put(.089,0,0);put(0,.11,0)
-      put(0,0,-.51);put(0,.042,.422)
+      put(0,0,-.51);put(0,.042,mapId===5?.96:.422)
       for(let a=-1;a<=1;a+=2) {
         // Each span-wise station stores trailing, centre and leading vertices.
         for(let d=-1;d<=1;d++)put(.052*a,0,.18*d)

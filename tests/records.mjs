@@ -11,7 +11,7 @@ try{
  const url=pathToFileURL(resolve('dist/WAKE.html')).href
  await page.goto(url)
  await page.waitForSelector('#menu')
- assert.equal(await page.textContent('#routeName b'),'尖峰峡谷')
+ assert.equal(await page.textContent('#routeName b'),'风暴雨林')
  await page.evaluate(()=>{
   localStorage.setItem('wake.best',JSON.stringify({time:52.45,race:2}))
   localStorage.setItem('wake.jet.best',JSON.stringify({time:36.79,race:3}))
@@ -41,7 +41,7 @@ try{
   if(r.phase!=='done')throw Error(mode+' failed')
   wake.home()
  },mode)
- for(let i=1;i<=4;i++){
+ for(let i=1;i<=5;i++){
   if(i>1){await page.keyboard.press('ArrowRight');await page.waitForFunction(id=>wake.report().mapId===id&&!wake.report().changing,i)}
   for(let j=0;j<2;j++){
    await run('time')

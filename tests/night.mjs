@@ -40,9 +40,9 @@ try{
  assert.equal(await page.evaluate(()=>wake.report().phase),'done')
  await press('Escape');await check(true,false)
  await press('g');await shot('atlas')
- assert.equal(await page.locator('#buttons svg.rating').count(),5)
- assert.deepEqual(await page.locator('#buttons svg.rating').evaluateAll(a=>a.map(svg=>svg.querySelectorAll('.filled').length)),[1,3,5,4,5])
- assert.equal(await page.locator('.chart img').count(),5)
+ assert.equal(await page.locator('#buttons svg.rating').count(),6)
+ assert.deepEqual(await page.locator('#buttons svg.rating').evaluateAll(a=>a.map(svg=>svg.querySelectorAll('.filled').length)),[1,3,5,4,5,4])
+ assert.equal(await page.locator('.chart img').count(),6)
  assert.equal(await page.locator('#sunset b').textContent(),'夜晚限定')
  await press('Escape')
  if(!process.argv.includes('quick')){
@@ -50,7 +50,7 @@ try{
   await press('t');await check(false,true);await shot('sunset')
   await press('ArrowLeft');await check(true,true)
   await press('t');await press('v');await check(true,true)
-  for(const m of ['race','time','free','trap','battle']){
+  for(const m of ['race','time','free','trap','battle','storm']){
    await page.evaluate(m=>{wake.start(m);wake.drive(true);wake.step(570)},m)
    await check(true,true)
    await press('Escape');await press('ArrowDown');await press('ArrowDown');await press('ArrowDown');await press('Enter')

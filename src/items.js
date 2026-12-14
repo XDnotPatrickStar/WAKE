@@ -44,6 +44,11 @@ export class Items{
    pickup:null,dodge:0,pickups:0,uses:0,hits:0,blocks:0,collected:-1,lastItem:'',held:0,react:0
   })
  }
+ retire(boat){
+  // The race owns the live array. Drop references before removing a boat,
+  // including scheduled attacks. Do not silently retarget another rider.
+  this.fields=this.fields.filter(f=>f.b!==boat&&f.target!==boat)
+ }
  random(){
   this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
   return this.seed/4294967296

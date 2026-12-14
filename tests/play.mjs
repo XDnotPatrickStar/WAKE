@@ -29,7 +29,7 @@ try{
   }
   console.log('CHECKED 3 STATIONS + ALL SONGS + OFF')
   await press('t');await delay(500);await shot('sunset');await press('t')
-  await press('ArrowUp');await press('Enter');await check('run')
+  await press('ArrowUp');await press('ArrowUp');await press('Enter');await check('run')
   await press('3');await page.keyboard.down('w');await delay(4250)
   await shot('waves')
   await page.keyboard.down('a');await page.keyboard.down('Space');await delay(860);await shot('slide')

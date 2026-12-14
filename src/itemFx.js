@@ -174,7 +174,7 @@ export function itemEffects(scene){
   marker.count=count;marker.instanceMatrix.needsUpdate=true
   for(const f of items.fields){
    if(f.type==='tide'){
-    const target=boats[f.target.id]??f.target
+    const target=boats.find(b=>b.id===f.target.id)??f.target
     if(near(target,player)&&!target.shield)crown(target,f.age/f.delay)
     continue
    }
@@ -191,7 +191,7 @@ export function itemEffects(scene){
     }
     spray(x,z,r,spin)
    }else if(!f.r){
-    const b=boats[f.b.id],y=b.y+.25
+    const b=boats.find(o=>o.id===f.b.id)??f.b,y=b.y+.25
     for(let j=0;j<3;j++){
      const u=(f.age*1.85+j/3)%1
      arc(b.x,y+u*1.62,b.z,3.15-u*1.8,.12,.22,red,.94)

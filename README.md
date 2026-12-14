@@ -1,8 +1,38 @@
-# WAKE / 破浪 · 1.4　尖峰峡谷与改装车库
+# WAKE / 破浪 · 1.5　风暴雨林
 
-**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.4.0/WAKE-Windows-x64-v1.4.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
+**[下载 Windows x64 版](https://github.com/XDnotPatrickStar/WAKE/releases/download/v1.5.0/WAKE-Windows-x64-v1.5.zip)** · [历史发行版](https://github.com/XDnotPatrickStar/WAKE/releases) · [驾驶指南](dist/驾驶指南.txt) · [SHA-256](SHA256SUMS.txt)
 
 解压完整压缩包后双击 `WAKE.exe`。所有场景、音乐和物理模拟都在本机运行。也可以用 Edge 或 Chrome 直接打开解压后的 `WAKE.html`。
+
+![风暴雨林与新的模式选择界面](docs/storm.jpg)
+
+**第一次玩**　首次启动默认选择风暴雨林和风暴淘汰赛。按 **Enter** 出发，**W** 加速，**A / D** 转向，出弯后按住 **Shift** 冲刺。穿过粉色闪电，用 **E** 释放道具。按 **H** 打开驾驶指南。
+
+主菜单只展开当前模式。按 **Tab** 查看全部六种玩法，**↑ / ↓** 快速切换模式，**G** 查看六张地图，**R** 调整赛事设置。开赛后 **R** 是复位键。可用 `WAKE.exe --storm` 直接打开雨林的风暴淘汰赛菜单。
+
+## 风暴淘汰赛
+
+![八艇驶向神庙急弯](docs/elimination.jpg)
+
+八艇从同一条起跑线前出发，可争夺道具。每 30 秒淘汰末位。名次先看过门数，同门数时离下一道门越近越好。最后 15 秒若你垫底，倒计时会变红。180 秒时剩两艇，210 秒时决出冠军。全部赛道都可挑战。
+
+**风暴雨林**　从索桥下穿过，靠近左侧飞瀑时提前收油，沿神庙前的标牌右转。穿过连续弯道后，找一段开阔水面练习借浪。全程 2.62 公里，难度 ★★★★☆。
+
+**海况**　风暴淘汰赛的雨势和浪高会随赛程逐渐增强，决胜阶段基础波幅达到常规的 1.55 倍。其他模式在主菜单按 **Y** 切换晴朗和雷雨，两种天气分开记录成绩与幽灵。夜幕都市始终在夜间，雨天也保留城市霓虹和月夜。
+
+![夜幕都市的雨夜](docs/rain-night.jpg)
+
+## 借浪超车
+
+![夜幕都市起步直道的借浪提示](docs/pass.jpg)
+
+1. 在 AI 竞速、道具竞速或风暴淘汰赛中，以约 **58 km/h** 以上的速度跟在同向前艇身后，进入它留下的 V 形尾浪内侧。建议从相距 15 至 25 米的直道开始练习。
+2. 跟住同一艘艇约 **半秒**。看到「向外切浪」，轻点左或右斜切越过一侧浪脊。继续直走、切过交叉航线或擦过自然海浪都不会触发。
+3. 回正并保持油门。系统会预判岸线、码头、弯道和下一道门的位置。安全时获最多 **0.72 秒** 前向推力。极速动力同时回复最多 **12%** 冲刺能量，空间不足时只回能。成功切浪后冷却 2.6 秒。
+
+借浪没有额外抛射力。腾空时暂停推进，刹车、侧滑或前路出现危险时会切断推进。自然起伏、碰撞和惯性仍能让艇偏离路线，请在入弯前收油。
+
+## 尖峰峡谷
 
 ![尖峰峡谷实机画面](docs/peaks.jpg)
 
@@ -24,7 +54,7 @@
 
 ## 道具竞速
 
-**逆潮**　排在第 4 至 6 名且落后在赛领跑艇超过 30 米时有机会抽到，差距越大机会越高。按 **E** 锁定当前领跑艇，保持油门可获得 3 秒额外推进。目标有 1.5 秒的金环预警，未格挡时会减速 1.5 秒。预警期间换位不会转移目标。护盾能格挡或解除减速。全场共享 15 秒冷却。
+**逆潮**　处于后半段名次（六艇赛第 4 至 6 名）且落后在赛领跑艇超过 30 米时有机会抽到，差距越大机会越高。按 **E** 锁定当前领跑艇，保持油门可获得 3 秒额外推进。目标有 1.5 秒的金环预警，未格挡时会减速 1.5 秒。预警期间换位不会转移目标。护盾能格挡或解除减速。全场共享 15 秒冷却。
 
 ![领跑者视角的逆潮预警](docs/tide.jpg)
 
@@ -34,9 +64,7 @@
 
 **夜幕都市** 全程为月夜。沿滨水灯带驶过摩天轮、观景塔和桥下拱廊。夜图的时段按钮锁定，切回其他赛道后会恢复先前设置的正午或日落。
 
-![五条赛道、星级与驾驶路线](docs/circuits.jpg)
-
-**第一次玩**　默认选中尖峰峡谷，按 Enter 开赛。已有记录会沿用上次选择的地图。可按 G 选图，或用 `WAKE.exe --peaks` 和 `WAKE.exe --night` 分别打开尖峰峡谷和夜幕都市。按 W 加速、A 和 D 转向，出弯后按住 Shift 冲刺。穿过粉色闪电，用 E 释放道具。可以按 Q 回望对手，再决定何时留下漩涡。
+![六条赛道、星级与驾驶路线](docs/circuits.jpg)
 
 | 赛道 | 赛道难度 | 单圈 | 驾驶要点 |
 | --- | --- | --- | --- |
@@ -45,8 +73,9 @@
 | 熔岩峡 | ★★★★★ | 2.39 km | 连续急弯穿越石拱，在瀑布附近的短浪上提前调整艇身 |
 | 夜幕都市 | ★★★★☆ | 2.85 km | 出弯后留足冲刺能量，抓住滨河直道的超车机会 |
 | 尖峰峡谷 | ★★★★★ | 3.17 km | 穿越两座石拱，入弯前提前对准下一道狭口 |
+| 风暴雨林 | ★★★★☆ | 2.62 km | 穿过索桥，在神庙与飞瀑之间连续变向 |
 
-按 **G** 打开选图页，**← / →** 直接切图，**I** 切换 AI 难度，**X** 在单场和五站巡回杯间切换。道具竞速和纯 AI 竞速都能开杯赛。自选首站，其余四站随机排序。积分相同时先比夺冠次数，再比最后一站的名次。
+按 **G** 打开选图页，**← / →** 直接切图，**I** 切换 AI 难度，**X** 在单场和六站巡回杯间切换。道具竞速和纯 AI 竞速都能开杯赛。自选首站，其余五站随机排序。积分相同时先比夺冠次数，再比最后一站的名次。
 
 ![道具竞速实机画面](docs/rush.jpg)
 
@@ -60,6 +89,7 @@
 
 | 版本 | 内容 | 获取 |
 | --- | --- | --- |
+| 1.5.0 | 风暴雨林、风暴淘汰赛、借浪超车、雷雨、新主菜单和六站杯赛 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.5.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.5.0) |
 | 1.4.0 | 车手和艇身自定义、性能改装、尖峰峡谷、逆潮、五站杯赛 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.4.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.4.0) |
 | 1.3.0 | 夜幕都市、星级难度、四站巡回杯 | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.3.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.3.0) |
 | 1.2.0 | 道具竞速、三站巡回杯、双环港、熔岩峡和新版 AI | [发行包](https://github.com/XDnotPatrickStar/WAKE/releases/tag/v1.2.0) · [源码](https://github.com/XDnotPatrickStar/WAKE/tree/v1.2.0) |
@@ -80,8 +110,10 @@
 | 文件 | 功能 |
 | --- | --- |
 | src/sim.js | 100 Hz 固定步进、船体局部阻力、推进、浮力、俯仰、横滚、滑移、碰撞、计时门和 AI 驾驶 |
-| src/tracks.js、src/series.js | 赛道坐标、选图路线、五站积分排名及道具栏 |
+| src/tracks.js、src/series.js | 赛道坐标、选图路线、六站积分排名及道具栏 |
 | src/items.js、src/itemFx.js | 道具抽取、使用与 AI 决策、浪涌和漩涡作用范围、批量渲染 |
+| src/storm.js、src/weather.js | 淘汰计时与结算、风暴强度、雨幕与闪电 |
+| src/rainforest.js | 雨林、索桥、飞瀑与神庙遗迹 |
 | src/peaks.js | 砂岩石林、天然拱桥、列车和热气球 |
 | src/studio.js、src/garage.js、src/styleKit.js、src/tuning.js | 车库、模型预览、造型、方案与物理参数 |
 | src/city.js、src/bloom.js | 夜间建筑灯光、摩天轮、滨水拱廊与多尺度泛光 |
@@ -101,18 +133,21 @@
 
 ## 验证
 
+- `node tests/storm.mjs` 验证菜单、八艇开赛、倒计时、暂停、淘汰和夺冠、夜景与天气切换。
+- `node tests/wakepass.mjs` 对照切浪推进和常规航行，检查交叉航线、岸线、障碍与腾空。追加 `full` 覆盖六图、正反向、两种动力及三档 AI。
+
 - `npm run garage` 验证外观、旋转缩放、方案编辑与跨图保存。用 `npm run tuning` 跑 27 种调校的直道、弯道和峡谷单圈回归。
 - `node tests/tide.mjs` 在隔离存档中分别测试逆潮使用、预警与护盾抵消。
-- `npm run pace` 在不同的随机种子、地图、方向及难度下进行 90 场六艇比赛。执行 `node tests/pace.mjs 3 classic` 测试经典动力。
-- `npm run items` 验证道具拾取、预警、格挡、受击保护及五张图的正反向比赛。
-- `npm run cup` 在 Edge 中跑完整的五站道具杯赛，检查赛道切换、道具、积分和结算。
+- `npm run pace` 在不同的随机种子、地图、方向及难度下进行 108 场六艇比赛。执行 `node tests/pace.mjs 3 classic` 测试经典动力。
+- `npm run items` 验证道具拾取、预警、格挡、受击保护及六张图的正反向比赛。
+- `npm run cup` 在 Edge 中跑完整的六站道具杯赛，检查赛道切换、道具、积分和结算。
 - `node tests/records.mjs` 使用隔离浏览器和模拟存档，验证旧版记录和多条赛道的存档隔离。
 - `node tests/lap.mjs battle hard jet map=4 sunset` 通过实时键盘事件跑日落尖峰峡谷挑战难度道具赛。将 map 改为 1 跑双环港。
-- `npm run night` 检验五种模式、夜景锁定、五图星级、方向和时段恢复。可用 `node tests/lap.mjs battle hard jet map=3` 进行 1080p 实时按键驾驶测试。
+- `npm run night` 检验六种模式、夜景锁定、六图星级、方向和时段恢复。可用 `node tests/lap.mjs battle hard jet map=3` 进行 1080p 实时按键驾驶测试。
 - `npm test` 连续模拟六艇航行 180 秒。
 - `node tests/handling.mjs` 对比前艇尾浪开启和关闭时的驾驶响应，再覆盖三档难度的完整比赛。
 - `node tests/play.mjs verify full` 用本机 Edge 在 1920 × 1080 验证四种模式、两套动力、电台选择、暂停、幽灵、重试、结算和帧时间。流程中有加速模拟，帧时间采样段按实时速度运行。
 - `node tests/lap.mjs jet sunset` 以冲刺跑日落竞速。用 `node tests/lap.mjs trap reverse jet` 测试反向测速门。
 - `node tests/lap.mjs` 通过真实键盘事件进行实时两圈闭环驾驶。脚本读取艇位并控制按键，不调用游戏内 AI 驾驶或跳过物理步进。
-- `dist/WAKE.exe --verify` 打开独立测试窗口，检查主菜单和六艇起跑后退出。性能数据和截图在 `tests` 下。
+- `dist/WAKE.exe --verify` 打开独立测试窗口，检查风暴雨林主菜单和八艇起跑后退出。性能数据和截图在 `tests` 下。
 

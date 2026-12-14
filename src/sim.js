@@ -55,9 +55,10 @@ export function sea(x,z,t){
  return h*swell
 }
 export const wakeLife=7
+const crestOffset=(d,age)=>Math.abs(d)-.63-age*3.45
 // A retarded wave front propagates away from each moving line source.
 export function crossSection(d,age,power){
- const w=.48+.31*age,r=(Math.abs(d)-.63-age*3.45)/w
+ const w=.48+.31*age,r=crestOffset(d,age)/w
  if(r>4.2||r< -4.2)return 0
  const u=clamp((age-.012)/.093)
  return power*(1-age/wakeLife)**2*.365*Math.cos(r*1.57)*Math.exp(-.42*r*r)*u*u*(3-2*u)
@@ -72,7 +73,7 @@ export class Wake {
   }
   while(a.length&&a[0].t<t-wakeLife)a.shift()
  }
- prepare(b,t,buf){
+ prepare(b,t,buf,owner){
   const a=this.nodes
   for(let j=a.length-1;j>0;j--){
    const p=a[j],q=a[j-1],age=t-p.t,dx=b.x-p.x,dz=b.z-p.z
@@ -81,26 +82,32 @@ export class Wake {
    const u=(dx*lx+dz*lz)*inv
    if(u>0||u< -1/inv)continue
    let r=(dx*lz-dz*lx)*inv
-   if(Math.abs(Math.abs(r)-.63-3.45*age)>4+age*1.3)continue
-   buf.push([r,lz*inv,-lx*inv,age-u*inv*(p.t-q.t),p.power])
+   if(Math.abs(crestOffset(r,age))>4+age*1.3)continue
+   buf.push([r,lz*inv,-lx*inv,age-u*inv*(p.t-q.t),p.power,owner])
    break
   }
  }
 }
 export function boat(i,grid=true,classic=false){
  const s=gates===forwardGates?1:-1
- const x=grid?s*[0,-4,4,-8,8,0][i]:0,z=158+s*(grid?[34,27,27,21,21,18][i]:27)
+ const x=grid?s*[0,-4,4,-8,8,0,-9,9][i]:0,z=158+s*(grid?[34,27,27,21,21,18,31,31][i]:27)
  return {classic,charge:1,boost:0,lock:0,x,y:sea(x,z,0),z,vx:0,vy:0,vz:0,heading:s===1?0:Math.PI,speed:0,steer:0,throttle:0,slip:0,air:0,impact:0,
- yaw:0,roll:0,pitch:0,rPitch:0,rRoll:0,id:i,wake:new Wake(),passed:0,finish:0,crash:0,wakeHit:0,brake:0,stuck:0}
+ yaw:0,roll:0,pitch:0,rPitch:0,rRoll:0,id:i,wake:new Wake(),passed:0,finish:0,crash:0,wakeHit:0,brake:0,stuck:0,
+ draft:0,draftWake:null,draftLost:0,insideWake:false,cut:0,sling:0,slingCD:0,slingCount:0,slingSafe:false}
 }
 export function resetBoat(b,free,t){
  const g=gates[free?0:b.passed%N]
  let x=g.x-22*g.fx,z=g.z-22*g.fz
- Object.assign(b,boat(b.id,false,b.classic),{x,z,y:sea(x,z,t),heading:g.angle,passed:b.passed,charge:free?1:b.charge})
+ Object.assign(b,boat(b.id,false,b.classic),{x,z,y:sea(x,z,t),heading:g.angle,passed:b.passed,charge:free?1:b.charge,
+  slingCount:b.slingCount,slingCD:b.slingCD})
 }
 export function rank(b){
  const g=gates[b.passed%N],p=gates[(b.passed+N-1)%N]
- return b.finish?1e6-b.finish:b.passed+1-dist(b,g)/dist(p,g)
+ const distance=dist(b,g)/dist(p,g)
+ // Elimination and item targeting must agree. The fraction is strictly
+ // decreasing even for riders further away than a whole gate interval.
+ if(b.storm)return Math.min(b.recoveryLimit??Infinity,b.passed+1/(1+distance))
+ return b.finish?1e6-b.finish:b.passed+1-distance
 }
 // Race-local decisions, fixed for each gate rather than re-rolling every frame.
 let raceSeed=1776,courseRef,turns
@@ -135,7 +142,7 @@ export function aiInput(b,boats,level=1){
   const apex=clamp(corner.angle*1.7,-1,1)*(b.classic||b.charge>.58?3.4:1.6)
   const width=level===2?1.75:2.4
   pilot.offset=apex*.65+width*(pilot.bias+choice(b.id,k)-.5)
-  if(k<2)pilot.offset=[0,-3,3,-6,6,0][b.id]*(k?.54:1)
+  if(k<2)pilot.offset=[0,-3,3,-6,6,0,-5,5][b.id]*(k?.54:1)
  }
  const look=10+v*(b.classic?.55:.66)
  const u=k+clamp((look-d)/(look>d?corner.exit:corner.entry),-1,.62)
@@ -178,7 +185,7 @@ export function aiInput(b,boats,level=1){
  // Keep the throttle open during overdrive. The extra pump force follows
  // the throttle, so a normal cruise-speed governor wastes the pickup.
  const target=(b.overdrive>0?Math.max(pace,b.classic?45:level===0?51:63):pace)*cut
- const rush=draft||k>=2*N-2||pilot.sector<.28+.22*pilot.attack
+ const rush=draft||!b.storm&&k>=2*N-2||pilot.sector<.28+.22*pilot.attack
  const reserve=level===2?.17:level===1?(rush?.27:.56):.85
  const boost=!b.classic&&k>0&&v>22&&v<56.5&&b.lock<=0&&Math.abs(err)<.19+.115*level&&bend<.25+.23*level&&
   (b.charge>reserve||b.boost>.43)&&(level===2||rush||(level===1&&k%3===b.id%3))
@@ -231,6 +238,96 @@ export function contacts(boats){
   if(jvel>2)b.crash=o.crash=clamp(jvel/10)
  }
 }
+// Recheck the projected coast on every powered tick. The path is deliberately
+// longer than the extra push, leaving space to lift off the throttle.
+function safeRun(b,fx,fz){
+ if(Math.abs(b.yaw)>.65||Math.abs(b.slip)>5||b.slow>0||b.overdrive>0)return false
+ const look=b.speed*.9+6,x=b.x+look*fx,z=b.z+look*fz
+ if((x-180)**2+z*z>724**2)return false
+ const g=gates[b.passed%N],next=gates[(b.passed+1)%N]
+ const dx=g.x-b.x,dz=g.z-b.z,d=dx*g.fx+dz*g.fz,dot=fx*g.fx+fz*g.fz
+ if(d<-.65||dot<.64||dx*fx+dz*fz<-.25)return false
+ if(d<=look*dot){
+  // Will the ray cross inside the gate posts and still point into the exit?
+  const cross=(dx-fx*d/dot)*g.rx+(dz-fz*d/dot)*g.rz
+  if(Math.abs(cross)>g.w-3||fx*(next.x-g.x)+fz*(next.z-g.z)<.82*dist(next,g))return false
+ }else if(Math.abs(dx*fz-dz*fx)>d*.28+5)return false
+ for(const i of islands){
+  const s=clamp((i.x-b.x)*fx+(i.z-b.z)*fz,0,look)
+  if((b.x+s*fx-i.x)**2+(b.z+s*fz-i.z)**2<(i.r+5)**2)return false
+ }
+ for(const p of docks){
+  // Intersect the ray against a conservatively expanded local quay rectangle.
+  const dx=p.x-b.x,dz=p.z-b.z,limit=look+(p.length+p.width)/2+6
+  if(Math.abs(dx)>limit||Math.abs(dz)>limit)continue
+  const u=Math.sin(p.angle),v=Math.cos(p.angle)
+  const a=dx*u+dz*v,r=dx*v-dz*u,h=p.length*.5+4,w=p.width*.5+4
+  const along=fx*u+fz*v||1e-8,across=fx*v-fz*u||1e-8
+  const t1=(a-h)/along,t2=(a+h)/along,t3=(r-w)/across,t4=(r+w)/across
+  if(Math.max(0,Math.min(t1,t2),Math.min(t3,t4))<=Math.min(look,Math.max(t1,t2),Math.max(t3,t4)))return false
+ }
+ return true
+}
+function clearDraft(b){
+ b.draft=0;b.draftWake=null;b.draftLost=0;b.insideWake=false
+}
+// Use the very same line source, longitudinal interpolation and lateral
+// propagation speed as buoyancy. An ocean crest or a crossing boat is not a tow.
+function followWake(b,sources,fx,fz,dt){
+ if(b.slingCD>0||b.cut>0||b.finish||b.roam||b.speed<16||b.brake>.05||b.crash>.05){
+  clearDraft(b);return
+ }
+ let best=Infinity,line
+ for(const s of sources){
+  const [r,nx,nz,age,power,o]=s
+  if(o.finish||o.speed<13||age<.10||age>1.35||power<.42||fz*nx-fx*nz<.87)continue
+  const dx=o.x-b.x,dz=o.z-b.z,front=dx*fx+dz*fz
+  if(front<4||front>65||o.passed<b.passed||o.passed>b.passed+1)continue
+  const offset=crestOffset(r,age)
+  if(offset>.7)continue
+  if(o.wake===b.draftWake){line=s;break}
+  if(front<best&&offset<-.08){line=s;best=front}
+ }
+ if(!line||(b.draftWake&&line[5].wake!==b.draftWake)){
+  // An occasional missing segment is normal in a bend or a patch of chop.
+  b.draftLost+=dt
+  if(b.draftLost>.12)clearDraft(b)
+  return
+ }
+ const [r,nx,nz,age,,o]=line
+ const offset=crestOffset(r,age)
+ b.draftWake=o.wake;b.draftLost=0
+ if(offset<-.08)b.insideWake=true
+ if(offset<0){
+  b.draft=clamp(b.draft+dt/.50)
+ }else{
+  // Crossing from inside to outside needs actual lateral motion relative to
+  // the leader's path. Closing the gap straight ahead cannot count as a cut.
+  if(b.insideWake&&b.draft===1&&(b.vx*nx+b.vz*nz)*Math.sign(r)>1.15){
+   b.cut=.30
+   clearDraft(b)
+  }
+  b.insideWake=false
+ }
+}
+function rideWake(b,fx,fz,input,dt){
+ b.slingCD=Math.max(0,b.slingCD-dt)
+ if(!b.sling&&!b.cut)return 0
+ const driving=!b.finish&&b.crash<.05&&!input.slide&&input.brake<.05&&(input.throttle>.2||input.boost&&!b.classic)
+ if(b.cut){
+  b.cut=Math.max(0,b.cut-dt)
+  const safe=driving&&b.air<=.3&&safeRun(b,fx,fz)
+  if(!safe&&b.cut>0&&driving)return 0 // allow the rider to straighten after cutting
+  b.cut=0;b.slingCD=2.6;b.slingCount++;b.slingSafe=safe
+  if(!b.classic)b.charge=clamp(b.charge+.12)
+  b.sling=safe?.72:0
+ }else if(!driving||!safeRun(b,fx,fz))b.sling=0
+ if(!b.sling)return 0
+ b.sling=Math.max(0,b.sling-dt)
+ // Pump pressure only, never a lateral or vertical impulse.
+ if(b.air>.3)return 0
+ return clamp(((b.classic?46:66)-b.speed)*2,0,b.classic?18:24)
+}
 const sources=[]
 export function tickBoat(b,boats,input,dt,t){
  b.impact=Math.max(0,b.impact-3.2*dt);b.crash=Math.max(0,b.crash-3*dt)
@@ -257,7 +354,7 @@ export function tickBoat(b,boats,input,dt,t){
  const load=clamp((forward-8)/(fast?34:20))
  const torque=tune.torque+(tune.power-tune.torque)*load
  const jet=b.boost*clamp((tune.cap-forward)*1.9,0,24)*tune.jet
- const thrust=b.throttle*motor*torque+jet-brake*(forward>1?(fast?26:17):5)
+ const thrust=b.throttle*motor*torque+jet+rideWake(b,fx,fz,input,dt)-brake*(forward>1?(fast?26:17):5)
  const drag=tune.drag*.00535*forward*Math.abs(forward)+.063*forward+Math.tanh(forward*2)*(.48+Math.abs(b.yaw)*planing*1.6)+Math.sign(forward)*slip*slip*.019
  forward+=dt*((thrust-drag)*water-.006*forward)
  forward=Math.max(-5.6,forward)
@@ -267,7 +364,8 @@ export function tickBoat(b,boats,input,dt,t){
  collide(b)
  b.speed=Math.hypot(b.vx,b.vz)
  sources.length=0
- for(const o of boats)if(o!==b)o.wake.prepare(b,t,sources)
+ for(const o of boats)if(o!==b)o.wake.prepare(b,t,sources,o)
+ followWake(b,sources,fx,fz,dt)
  function height(dx,dz){
   let y=sea(b.x+dx,b.z+dz,t)
   for(let i=0;i<sources.length;i++){const s=sources[i];y+=crossSection(s[0]+dx*s[1]+dz*s[2],s[3],s[4])}
@@ -298,11 +396,14 @@ export function tickBoat(b,boats,input,dt,t){
  b.rRoll+=dt*((roll-b.roll)*82*(.3+.7*contact)-12*b.rRoll)
  b.pitch=clamp(b.pitch+dt*b.rPitch,-.44,.48);b.roll=clamp(b.roll+dt*b.rRoll,-.84,.84)
  if(b.id){
-  // A missed pylon can strand a fast rider in an endless turn. Use the same recovery line as the player.
-  if(b.lastGate!==b.passed){b.lastGate=b.passed;b.gateSince=t}
+  // A missed pylon can strand a fast rider in an endless turn. A classic
+  // rider still closing on a distant gate in heavy seas needs no recovery.
+  if(b.lastGate!==b.passed){b.lastGate=b.passed;b.gateSince=t;b.gateBest=Infinity}
+  const distance=dist(b,gates[b.passed%N])
+  if(distance<b.gateBest-5){b.gateBest=distance;b.lastProgress=t}
   b.stuck=b.speed<4?b.stuck+dt:0
-  if(b.stuck>3||t-b.gateSince>7){
-   resetBoat(b,false,t);b.gateSince=t
+  if(b.stuck>3||(t-b.gateSince>7&&t-b.lastProgress>1.5)){
+   resetBoat(b,false,t);b.gateSince=t;b.gateBest=Infinity
   }
  }
 }

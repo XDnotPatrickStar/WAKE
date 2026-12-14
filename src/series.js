@@ -3,7 +3,8 @@ import {maps} from './tracks.js'
 export const drivers=[
  {name:'你',num:'07',color:'#ff6c32'},{name:'KAI',num:'31',color:'#4ce5ff'},
  {name:'RIO',num:'86',color:'#c6f51e'},{name:'NOVA',num:'24',color:'#ff588a'},
- {name:'INDY',num:'55',color:'#bc8bff'},{name:'LEE',num:'19',color:'#ffce29'}
+ {name:'INDY',num:'55',color:'#bc8bff'},{name:'LEE',num:'19',color:'#ffce29'},
+ {name:'AZUL',num:'12',color:'#44ffca'},{name:'SKYE',num:'63',color:'#edf9ff'}
 ]
 const awards=[10,7,5,3,2,1]
 export function initSeries(first,count){
@@ -12,7 +13,7 @@ export function initSeries(first,count){
   const j=1+Math.floor(Math.random()*i)
   ;[order[i],order[j]]=[order[j],order[i]]
  }
- return {order,stage:0,points:drivers.map(()=>0),places:drivers.map(()=>[])}
+ return {order,stage:0,points:awards.map(()=>0),places:awards.map(()=>[])}
 }
 export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
  // Score the field at the player's finish. Riders still on the course are
@@ -38,7 +39,7 @@ export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
    (cup?cup.points[id]:battle?b.hits:b.finish?'完赛':Math.max(0,b.passed-1)+' 门')+'</span></div>'
  })
  html+='</div>'
- if(battle)html+='<div class="tally">使用 '+me.uses+'　 /　命中 '+me.hits+'　 /　格挡 '+me.blocks+'　 /　拾取 '+me.pickups+'</div>'
+ html+='<div class="tally">借浪 '+me.slingCount+(battle?'　 /　使用 '+me.uses+'　 /　命中 '+me.hits+'　 /　格挡 '+me.blocks+'　 /　拾取 '+me.pickups:'')+'</div>'
  return {title,html,more}
 }
 
@@ -65,8 +66,9 @@ import port from './postcards/port.jpg'
 import caldera from './postcards/caldera.jpg'
 import night from './postcards/night.jpg'
 import peaks from './postcards/peaks.jpg'
-const art=[coral,port,caldera,night,peaks]
-const stars=[1,3,5,4,5]
+import jungle from './postcards/rainforest.jpg'
+const art=[coral,port,caldera,night,peaks,jungle]
+const stars=[1,3,5,4,5,4]
 export function difficulty(id){
  const n=stars[id]
  const shape='M9 1.2 11.44 6.25 17 7.03 12.96 10.92 13.93 16.5 9 13.84 4.07 16.5 5.04 10.92 1 7.03 6.56 6.25Z'

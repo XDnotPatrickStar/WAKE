@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {mapId} from './sim.js'
+import {weather} from './weather.js'
 
 const sat = x => Math.max(0, Math.min(1, x));
 const mix = (a,b,t) => a + (b-a) * t;
 const rnd = Math.random;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
-const MAX_BOATS = 6, MAX_SPRAY = 9216, MAX_GLASS = 256;
+const MAX_BOATS = 8, MAX_SPRAY = 11264, MAX_GLASS = 304;
 const boostOf = b => b.classic ? 0 : sat(b.boost || 0);
 
 // Periodic turbulent density field plus a second, finer breakup octave. All
@@ -53,7 +54,7 @@ function batch(group, name, segmentX, segmentY, count, attrs, uniforms, vertexSh
   data.setUsage(THREE.DynamicDrawUsage);
   attrs.forEach((attr,i)=>meshGeometry.setAttribute(attr,new THREE.InterleavedBufferAttribute(data,4,i*4)));
   const mat=new THREE.ShaderMaterial({
-    vertexShader,fragmentShader:'uniform bool midnight;\n'+fragmentShader,uniforms,transparent:true,depthWrite:false,
+    vertexShader,fragmentShader:'uniform float squall;uniform bool midnight;\n'+fragmentShader,uniforms,transparent:true,depthWrite:false,
     depthTest:!glass, side:THREE.DoubleSide, forceSinglePass:true, toneMapped:false
   });
   const mesh=new THREE.Mesh(meshGeometry,mat);
@@ -132,6 +133,7 @@ const sheetFragment=`
     vec3 c=mix(vec3(.14,.66,.75),vec3(.96,1.,1.),foam);
     alpha*=min(1.,vals.w)*(.21+.62*frac);
     alpha*=mix(smoothstep(.02,.36,st.y+.7*(n-.5)),1.-smoothstep(.19,.91,st.x),vals.z);
+    if(!midnight)c*=mix(vec3(1.),vec3(.64,.746,.82),squall);
     if(midnight)c*=mix(vec3(.073,.25,.60),vec3(.11,.48,.81),vals.z*.76+frac*.24);
     gl_FragColor=vec4(c,alpha);
     #include <colorspace_fragment>
@@ -204,6 +206,7 @@ const sprayFragment=`
         opacity*=(1.-r2)*(1.-r2)*(.35+1.11*n.r);
       }
     }
+    if(!midnight)c*=mix(vec3(1.),vec3(.68,.77,.86),squall);
     if(midnight)c*=mix(vec3(.067,.235,.51),vec3(.35,.57,.83),style.x<.5?.79:.25*style.z);
     gl_FragColor=vec4(c,opacity);
     #include <colorspace_fragment>
@@ -289,7 +292,7 @@ export function createEffects(scene,camera) {
   group.name='WAKE:spray';
   scene.add(group);
   const uniforms={
-    midnight:{value:false},clockT:{value:0}, froth:{value:frothMap()}, ratio:{value:1},
+    squall:{value:0},midnight:{value:false},clockT:{value:0}, froth:{value:frothMap()}, ratio:{value:1},
     eyeSpeed:{value:new THREE.Vector3()},vanishing:{value:new THREE.Vector3(0,.22,1)}
   };
   const sheets=batch(group,'Hull spray',24,7,MAX_BOATS*3,['anchor','strength'],uniforms,sheetVertex,sheetFragment,5);
@@ -298,7 +301,7 @@ export function createEffects(scene,camera) {
   const history=new Map();
   const lastEye=new THREE.Vector3(), localVelocity=new THREE.Vector3(), inverse=new THREE.Quaternion();
   const audio=createSound();
-  let time=0, lensRate=0, lastPlayer, lastSpray=-10, lastLens=-10, lastKick=-10;
+  let time=0, rainRate=0, lensRate=0, lastPlayer, lastSpray=-10, lastLens=-10, lastKick=-10;
 
   function bead(x,y,z,age,vx,vy,vz,life,diam,type,alpha) {
     const a=spray.array, k=spray.stride*(spray.cursor++%MAX_SPRAY);
@@ -306,16 +309,16 @@ export function createEffects(scene,camera) {
     a[k+4]=vx; a[k+5]=vy; a[k+6]=vz; a[k+7]=life;
     a[k+8]=diam; a[k+9]=type; a[k+10]=alpha; a[k+11]=rnd();
   }
-  function lens(n,strength,streak=false) {
+  function lens(n,strength,streak=false,rain=false) {
     lastLens=time;
     for(let j=0;j<n;j++){
       const phi=rnd()*Math.PI*2;
-      const d=streak?.74+rnd()*.36:.35+rnd()*.92;
+      const d=streak?.74+rnd()*.36:rain?.47+rnd()*.61:.35+rnd()*.92;
       const a=glass.array, k=glass.stride*(glass.cursor++%MAX_GLASS);
       a[k]=d*Math.cos(phi); a[k+1]=d*Math.sin(phi);
-      a[k+2]=streak?.002+rnd()*.007:.006+.058*Math.pow(rnd(),3)*strength;
+      a[k+2]=streak?.002+rnd()*.007:rain?.011+.041*Math.pow(rnd(),1.7):.006+.058*Math.pow(rnd(),3)*strength;
       a[k+3]=time+rnd()*(streak?.02:.11);
-      a[k+4]=streak?.11+rnd()*.15:.52+rnd()*1.19;
+      a[k+4]=streak?.11+rnd()*.15:rain?.78+rnd()*1.24:.52+rnd()*1.19;
       a[k+5]=streak?strength*.34:(.32+rnd()*.52)*strength;
       a[k+6]=streak?1:0; a[k+7]=rnd();
     }
@@ -347,7 +350,7 @@ export function createEffects(scene,camera) {
     spray.data.needsUpdate=glass.data.needsUpdate=true;
     spray.cursor=glass.cursor=0;
     lastSpray=lastLens=-10;
-    lensRate=0;
+    rainRate=lensRate=0;
     spray.mesh.geometry.instanceCount=glass.mesh.geometry.instanceCount=0;
     history.clear();
   }
@@ -359,12 +362,22 @@ export function createEffects(scene,camera) {
     if(lastPlayer!==self || (previous && Math.hypot(self.x-previous.x,self.z-previous.z)>14)) clear();
     lastPlayer=self;
     uniforms.midnight.value=mapId===3;
+    uniforms.squall.value=weather.amount;
     uniforms.clockT.value=time;
     uniforms.ratio.value=camera.aspect;
     const eyeVel=uniforms.eyeSpeed.value;
     eyeVel.copy(camera.position).sub(lastEye).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,74);
     lastEye.copy(camera.position);
     const oldSpray=spray.cursor, oldGlass=glass.cursor;
+    if(playing&&weather.rain>0){
+      // Impact beads accumulate near the edges and drain down the visor.
+      const speed=sat(self.speed/54);
+      rainRate+=weather.rain*dt*(18+speed*22)*(self.reduceFx?.27:1.);
+      if(rainRate>=1){
+        lens(Math.floor(rainRate),.71+.22*weather.rain,false,true);
+        rainRate%=1;
+      }
+    }
     let count=0;
     for(let i=0;i<Math.min(boats.length,MAX_BOATS);i++) {
       const b=boats[i];
@@ -517,6 +530,7 @@ function firingWave(ctx,bright) {
 
 function createSound() {
   let ctx,master,mixBus,mixer,noiseBuffer,vol=.72,wind,surfL,surfR,hiss,rumble,wash,impact,waterL,waterR;
+  let rainL,rainR,thunder,crackle;
   let charge, rotor, compressor, jetWash, crossL, crossR, passing;
   let spool=0, lastBoost=0, lastCharge=-10;
   const engines=[];
@@ -631,6 +645,10 @@ function createSound() {
       waterL=noise('highpass',1760,.9,-.76);
       waterR=noise('highpass',1650,.9,.76);
       impact=noise('lowpass',430,1.1);
+      rainL=noise('bandpass',4800,.57,-.8);
+      rainR=noise('bandpass',4300,.58,.8);
+      thunder=noise('lowpass',104,1.3);
+      crackle=noise('bandpass',310,.75);
       charge=noise('bandpass',460,.85);
       rotor=turbine(-.21);
       compressor=turbine(.26);
@@ -784,7 +802,15 @@ function createSound() {
     const speed=active?sat(p.speed/38):0, water=active?1.-sat(p.air):0;
     const fast=active&&!p.classic?sat((p.speed-35)/26):0;
     const gust=speed*speed*(.95+.055*Math.cos(t*3.1)+.041*Math.sin(t*1.8));
-    set(wind.gain,.75*gust+.084*fast+.068*boost,.126);
+    const storm=active?weather.amount:0, rain=active?weather.rain:0;
+    const strike=active?weather.thunder:0;
+    set(rainL.gain,rain*(.081+.013*Math.sin(2.5*t)),.19);
+    set(rainR.gain,rain*(.083+.011*Math.sin(3.1*t+1)),.19);
+    set(thunder.gain,2.75*strike,.042);
+    set(crackle.gain,.68*strike*strike,.024);
+    set(crackle.pan,weather.pan*.67);
+    set(thunder.freq,93+strike*45,.092);
+    set(wind.gain,storm*(.24+.09*Math.sin(.94*t))+.75*gust+.084*fast+.068*boost,.126);
     set(wind.freq,290+gust*440+fast*218+boost*236,.11);
     set(rumble.gain,.49*gust+.19*speed*water+boost*.25);
     set(hiss.gain,.079*gust+speed*.115*water+.034*boost+.018*fast,.094);

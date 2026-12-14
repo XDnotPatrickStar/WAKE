@@ -3,7 +3,7 @@ import {styleOptions, cleanStyle} from './styleKit.js';
 
 // All liveries share a single small decal sheet. Plain surfaces sample its
 // unprinted margin, so the vehicle, rider and type can be drawn in one call.
-const numbers = ['07', '31', '86', '24', '55', '19'];
+const numbers = ['07', '31', '86', '24', '55', '19', '12', '63'];
 const liveries = [
   [0xff4912, 0xc61b09, 0xffdc52],
   [0x00c8e6, 0x115bc7, 0xdfef39],
@@ -11,6 +11,8 @@ const liveries = [
   [0xea305e, 0x9e0d53, 0xffcd62],
   [0x9754ff, 0x401799, 0x29f3cc],
   [0xffc502, 0xe3670c, 0x00e8c9],
+  [0x17eeae, 0x08425c, 0xffbb44],
+  [0xe9f7ff, 0x2e3d7b, 0xff4874],
 ];
 let paint, changeBadge;
 const runningLights={value:0};
@@ -19,7 +21,7 @@ const word = [380, 18, 610, 122], plate = [380, 166, 610, 154];
 const emblem = [380, 340, 302, 142], dash = [714, 344, 276, 138];
 const weave = [380, 504, 610, 218];
 const slash = [380, 742, 610, 112], checks = [380, 878, 610, 112];
-const badge = i => [20, 20 + 164 * i, 332, 144];
+const badge = i => [20, 14 + 126 * i, 332, 110];
 // Match the front-end vector logotype on the machine, race kit and gantry.
 export function stampLogo(c,x,y,w,h,color='#fff',accent='#dbff28') {
   c.save();
@@ -56,6 +58,7 @@ function makePaint() {
   function drawBadge(i,label) {
     const [, y] = badge(i);
     box(badge(i),'#fff');
+    c.save(); c.translate(0,y); c.scale(1,110/144); c.translate(0,-y);
     text(label, 80, y + 130, 166, 174, ink);
     for (const x of [48, 63, 290, 305]) {
       c.save();
@@ -65,6 +68,7 @@ function makePaint() {
       c.fillRect(0, 0, 8, 118);
       c.restore();
     }
+    c.restore();
   }
   numbers.forEach((n,i)=>drawBadge(i,n));
   box(word, ink);

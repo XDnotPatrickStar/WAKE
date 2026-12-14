@@ -1,6 +1,6 @@
 {
   "name": "wake",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "WAKE / 破浪 · Island Series",
   "directories": {
     "test": "tests"
@@ -14,6 +14,8 @@
     "cup": "node tests/rush.mjs",
     "garage": "node tests/garage.mjs",
     "tuning": "node tests/tuning.mjs",
+    "storm": "node tests/storm.mjs",
+    "wakepass": "node tests/wakepass.mjs",
     "night": "node tests/night.mjs",
     "verify": "node tests/play.mjs verify full"
   },

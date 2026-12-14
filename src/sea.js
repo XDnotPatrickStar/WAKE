@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {buildWeather,weather,setStorm} from './weather.js'
 import {bands,islands,clamp,swell,mapId,surfZones} from './sim.js'
 
 const daySun=new T.Vector3(.52,.78,-.36).normalize()
@@ -182,7 +183,7 @@ function makeDepth(){
 function makeWake(){
  const target=new T.WebGLRenderTarget(1024,1024,{type:T.HalfFloatType,depthBuffer:false})
  const scene=new T.Scene(),cam=new T.Camera()
- const geom=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(24000*3),3),info=new T.BufferAttribute(new Float32Array(24000*3),3)
+ const geom=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(33600*3),3),info=new T.BufferAttribute(new Float32Array(33600*3),3)
  geom.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));geom.setAttribute('info',info.setUsage(T.DynamicDrawUsage))
  const mat=new T.ShaderMaterial({transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,side:T.DoubleSide,depthTest:false,depthWrite:false,forceSinglePass:true,
  vertexShader:`attribute vec3 info;varying vec3 v;
@@ -270,7 +271,22 @@ uniform vec3 sun,fogCol;
 uniform bool dusk;
 uniform vec2 screen;
 uniform float t,screenRise;
-uniform vec4 hulls[6];
+uniform vec4 hulls[8];
+uniform float cloud,rain,flash;
+// Locally expanding capillary rings. Evaluate on the displaced water in
+// world coordinates. The smooth falloff suppresses grazing-angle aliasing.
+vec3 ring(vec2 p){
+ vec2 at=floor(p);
+ vec3 r=fract(at.xyx*vec3(.1031,.103,.0973));
+ r+=dot(r,r.yxz+33.33);
+ vec3 h=fract((r.xxy+r.yzz)*r.zyx);
+ vec2 q=fract(p)-.5-(h.xy-.5)*.41;
+ float v=length(q);
+ float age=fract(t*1.74+h.z);
+ float dist=v-.21*age;
+ float a=exp(-dist*dist*1650.)*(1.-age)*smoothstep(.02,.12,age)*(.29+.72*h.x);
+ return vec3(q/max(.01,v)*a,a);
+}
 float shore(vec2 p){return texture2D(bed,(p-vec2(180.,0.))/1024.+.5).r*127.5;}
 void main(){
  vec2 p=world.xz; vec3 eye=cameraPosition-world;
@@ -279,6 +295,14 @@ void main(){
  vec4 b=texture2D(detail,p.yx*.119-vec2(t*.021,t*.015));
  vec4 c=texture2D(detail,p*.28+vec2(t*.018,-t*.025));
  vec2 ripple=((a.rg+b.gr+c.rg)-1.5)*(.087+.045*min(1.,wake.g));
+ float rings=0.;
+ if(rain>.0&&d<24.){
+  vec3 r=ring(p*2.27)+ring(p*2.27+.446);
+  r*=rain*(1.-smoothstep(5.,24.,d))*smoothstep(.03,.29,eye.y);
+  ripple+=r.xy*.11;
+  rings=r.z;
+ }
+ ripple*=1.+.27*rain;
  vec3 n=normalize(vec3(-slope.x+ripple.x,1.,-slope.y+ripple.y));
  float nv=clamp(dot(n,eye),.01,1.);
  vec3 ray=refract(-eye,n,.7502);
@@ -299,6 +323,10 @@ void main(){
   shallow=mix(vec3(.18,.39,.29),vec3(.01,.56,.39),smoothstep(.1,2.5,dep));
  }
  bool night=circuit==3;
+ if(circuit==5){
+  deep*=vec3(.82,.99,.72);
+  shallow*=vec3(.64,.95,.79);
+ }
  if(night){
   deep=mix(vec3(.003,.029,.103),vec3(.002,.009,.056),smoothstep(2.,12.,dep));
   shallow=mix(vec3(.061,.174,.236),vec3(.004,.097,.165),smoothstep(.1,2.6,dep));
@@ -307,8 +335,9 @@ void main(){
  vec3 col=mix(deep,shallow,exp(-.30*max(0.,dep-1.)/max(.43,-ray.y)));
  col*=.9+.19*dot(n,sun)+.18*crest;
  if(dusk)col=col*vec3(.97,.692,.80)+vec3(.007,.002,.022);
+ col=mix(col,col*vec3(.62,.51,.63)+vec3(.007,.024,.037),cloud*(night?.45:1.));
  float occlusion=1.;
- for(int i=0;i<6;i++){
+ for(int i=0;i<8;i++){
   vec4 h=hulls[i];vec2 delta=p-h.xy;
   vec2 uv=vec2(dot(delta,h.zw)*.63,dot(delta,vec2(-h.w,h.z))*1.41);
   occlusion*=1.-.87*exp(-dot(uv,uv)*1.1);
@@ -326,7 +355,7 @@ void main(){
  vec2 distortion=(n.xz+vec2(0.,.08*world.y))*.127*clamp(24./d,.24,1.);
  vec2 reflectUV=vec2(1.-uv.x,uv.y)+distortion;
  vec3 trails=vec3(0.),refl;
- float fresnel=.043+.85*pow(1.-nv,4.45);
+ float fresnel=.043+.044*rain+.85*pow(1.-nv,4.45);
  if(night){
   // Integrate the bright parts of the reflected skyline along screen vertical.
   // Wave slopes scatter the lights sideways. Extent grows towards the camera.
@@ -359,6 +388,7 @@ void main(){
  float glint=pow(spec,570.)*5.6+pow(spec,72.)*.34;
  float scatter=dot(normalize(n+vec3(c.r-.5,0.,c.g-.5)*.56),halfV);
  glint+=pow(max(0.,scatter),360.)*1.8;
+ glint*=1.-cloud*.946;
  if(night){
   float stripe=pow(max(0.,dot(-normalize(eye.xz),normalize(sun.xz))),81.);
   col+=vec3(.477,.709,1.)*light*(.091*glint+stripe*(.017+.175*pow(max(0.,scatter),110.)));
@@ -366,7 +396,7 @@ void main(){
  }else if(dusk){
   float shine=pow(max(0.,dot(-normalize(eye.xz),normalize(sun.xz))),49.);
   float twinkle=pow(max(0.,scatter),122.);
-  col+=light*(vec3(1.,.491,.108)*glint+vec3(.86,.229,.049)*shine*(.124+twinkle*1.7));
+  col+=light*(vec3(1.,.491,.108)*glint+vec3(.86,.229,.049)*shine*(.124+twinkle*1.7)*(1.-cloud));
  }else col+=light*vec3(1.,.946,.795)*glint;
  float edge=sandDist+.9*world.y;
  float surf=(1.-smoothstep(.5,5.5,edge))*(.84+.53*sin(3.*edge-t*2.3+a.b*4.));
@@ -380,8 +410,11 @@ void main(){
   foamColor=vec3(.124,.349,.526)*(.67+.41*smoothstep(.028,.48,dot(n,sun)))+.082*refl;
   mask*=.929;
  }
+ foamColor*=1.-cloud*(night?.095:.262);
  col=mix(col,foamColor*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
- col=mix(col,fogCol,1.-exp(-d*d*(night?.0000038025:.00000361)));
+ col+=vec3(.37,.64,.81)*(rings*(night?.103:.178)+flash*(.033+.15*nv));
+ float fog=(night?.00195:.0019)+(night?.0019:.00254)*rain;
+ col=mix(col,fogCol,1.-exp(-d*d*fog*fog));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`
@@ -402,9 +435,10 @@ export function buildSea(scene,renderer,sun){
   sky:fill?.color.clone(),ground:fill?.groundColor.clone(),ambient:fill?.intensity}
  let daylight=null,evening=null,midnight=null,requestedSunset=false,sky=-1,refresh=false
  const mirror=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(800,450),wake=makeWake()
- const uniforms={t:0,dusk:false,circuit:mapId,screenRise:1,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
- sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:6},()=>new T.Vector4(2000,2000,1,0))}
+ const uniforms={t:0,dusk:false,rain:0,cloud:0,flash:0,circuit:mapId,screenRise:1,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
+ sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:8},()=>new T.Vector4(2000,2000,1,0))}
  for(const k in uniforms)uniforms[k]={value:uniforms[k]}
+ const front=buildWeather(scene,sun,fill,uniforms.detail.value)
  const material=new T.ShaderMaterial({uniforms,vertexShader:vert,fragmentShader:frag,side:T.DoubleSide})
  const mesh=new T.Mesh(oceanGrid(384),material);mesh.frustumCulled=false;mesh.renderOrder=2;scene.add(mesh)
  mesh.onBeforeRender=()=>{uniforms.shadows.value=sun.shadow.map?.texture||null}
@@ -437,21 +471,25 @@ export function buildSea(scene,renderer,sun){
    rt.texture.minFilter=night?T.LinearMipmapLinearFilter:T.LinearFilter
   }
   uniforms.dusk.value=dusk
+  front.capture()
   renderer.shadowMap.needsUpdate=true
   refresh=true
  }
  setSunset(false)
- let grid=384
+ let grid=384,quality=2
  function resize(q){
+  quality=q
   renderer.getDrawingBufferSize(uniforms.screen.value)
   const s=uniforms.screen.value,f=[.28,.43,.6][q];rt.setSize(Math.floor(s.x*f),Math.floor(s.y*f))
   const r=[224,320,384][q]
   if(grid!==r){mesh.geometry.dispose();mesh.geometry=oceanGrid(r);grid=r}
  }
  function update(cam,boats,t,fx,reflect){
+  front.update(cam,t,sky===2,sky===1,quality)
   uniforms.t.value=t;uniforms.amplitude.value=swell
+  uniforms.rain.value=weather.rain;uniforms.cloud.value=1-(1-weather.amount)**2;uniforms.flash.value=weather.flash
   uniforms.screenRise.value=cam.projectionMatrix.elements[5]*.5
-  for(let j=0;j<6;j++){
+  for(let j=0;j<8;j++){
    const h=uniforms.hulls.value[j],b=boats[j]
    if(b)h.set(b.x,b.z,Math.sin(b.heading),-Math.cos(b.heading))
    else h.set(2000,2000,1,0)
@@ -462,11 +500,11 @@ export function buildSea(scene,renderer,sun){
   mirror.copy(cam,false);mirror.position.y*=-1
   cam.getWorldDirection(look);look.y*=-1
   up.set(0,1,0).applyQuaternion(cam.quaternion);up.y*=-1;mirror.up.copy(up);mirror.lookAt(look.add(mirror.position))
-  mesh.visible=false;fx.visible=false
+  mesh.visible=false;fx.visible=false;front.rain.visible=false
   renderer.setRenderTarget(rt);renderer.clippingPlanes=clip
   renderer.render(scene,mirror)
   renderer.clippingPlanes=[];renderer.setRenderTarget(null)
-  mesh.visible=true;fx.visible=true
+  mesh.visible=true;fx.visible=true;front.rain.visible=weather.rain>0
  }
  function changeMap(){
   uniforms.bed.value.dispose()
@@ -475,5 +513,5 @@ export function buildSea(scene,renderer,sun){
   setSunset(requestedSunset)
   refresh=true
  }
- return {resize,update,setSunset,sunDir,changeMap,get night(){return sky===2}}
+ return {resize,update,setSunset,setStorm,sunDir,changeMap,get night(){return sky===2}}
 }
