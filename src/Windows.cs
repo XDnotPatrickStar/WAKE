@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("WAKE / 破浪")]
 [assembly: AssemblyProduct("WAKE / 破浪")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 
 internal sealed class WakeGame : Form {
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();

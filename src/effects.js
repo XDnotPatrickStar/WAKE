@@ -474,7 +474,7 @@ export function createEffects(scene,camera) {
       }
       if (i===0 && playing) {
         const wind=sat((speed-22.)/(b.classic?16:24));
-        const rush=boost*sat((speed+7)/31);
+        const rush=Math.max(boost,.57*(b.draftFx||0))*sat((speed+7)/31);
         if(!b.classic && (wind>0 || rush>0)){
           localVelocity.set(b.vx,0,b.vz).applyQuaternion(inverse.copy(camera.quaternion).invert());
           const v=uniforms.vanishing.value, z=Math.max(5,Math.abs(localVelocity.z));
@@ -714,6 +714,10 @@ function createSound() {
   function cue(name) {
     if(!ctx)return;
     switch(name) {
+      case 'draft':
+        tone(288,576,.23,.16,0,'triangle');
+        tone(432,864,.24,.13,.042,'triangle');
+        break;
       case 'get':
         [740,1108,1480].forEach((n,i)=>tone(n,n*1.02,.14,.22,i*.047,'triangle'));
         break;

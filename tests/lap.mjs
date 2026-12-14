@@ -38,7 +38,7 @@ try{
  let previous=0,miss=0
  while(Date.now()-then<(storm?290000:time?115000:205000)){
   const a=await page.evaluate(()=>{const b=wake.boats[0],r=wake.report()
-   return {x:b.x,z:b.z,y:b.y,steer:b.steer,yaw:b.yaw,speed:b.speed,heading:b.heading,passed:b.passed,place:r.place,elapsed:r.elapsed,fps:r.fps,quality:r.quality,phase:r.phase,wake:b.wakeHit,air:b.air,impact:b.impact,roll:b.roll,item:b.item,warning:b.warning,held:b.held,uses:b.uses,hits:b.hits,sling:b.slingCount,weather:r.weather}
+   return {x:b.x,z:b.z,y:b.y,steer:b.steer,yaw:b.yaw,speed:b.speed,heading:b.heading,passed:b.passed,place:r.place,elapsed:r.elapsed,fps:r.fps,quality:r.quality,phase:r.phase,wake:b.wakeHit,air:b.air,impact:b.impact,roll:b.roll,item:b.item,warning:b.warning,held:b.held,uses:b.uses,hits:b.hits,draftTime:b.draftTime,draftEnergy:b.draftEnergy,weather:r.weather}
   })
   if(a.phase==='done'){console.log('RESULT',a);break}
   if(a.phase!=='run'){await page.waitForTimeout(65);continue}
@@ -67,7 +67,7 @@ try{
   }
   await page.waitForTimeout(36)
  }
- console.log('lap metrics',{miss,peak:Math.max(...hist.map(i=>i.speed))*3.6,lift:hist.filter(i=>i.air>.5).length/hist.length,spray:hist.filter(i=>i.impact>.3).length/hist.length,wake:hist.filter(i=>i.wake>.05).length/hist.length,bank:Math.max(...hist.map(i=>Math.abs(i.roll)))*180/Math.PI,avgfps:hist.reduce((s,b)=>s+b.fps,0)/hist.length})
+ console.log('lap metrics',{miss,draftTime:hist.at(-1).draftTime,draftEnergy:hist.at(-1).draftEnergy,peak:Math.max(...hist.map(i=>i.speed))*3.6,lift:hist.filter(i=>i.air>.5).length/hist.length,spray:hist.filter(i=>i.impact>.3).length/hist.length,wake:hist.filter(i=>i.wake>.05).length/hist.length,bank:Math.max(...hist.map(i=>Math.abs(i.roll)))*180/Math.PI,avgfps:hist.reduce((s,b)=>s+b.fps,0)/hist.length})
  console.log(await page.evaluate(()=>mix()))
  await page.screenshot({path:'tests/lap-'+(battle?'battle'+map:trap?'trap':time?'time':'race')+'.jpg',quality:90})
  assert.equal(await page.evaluate(()=>wake.report().phase),'done')

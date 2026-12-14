@@ -82,7 +82,7 @@ export class Wake {
    const u=(dx*lx+dz*lz)*inv
    if(u>0||u< -1/inv)continue
    let r=(dx*lz-dz*lx)*inv
-   if(Math.abs(crestOffset(r,age))>4+age*1.3)continue
+   if(Math.abs(crestOffset(r,age))>4+age*1.3&&!(age<1.65&&Math.abs(r)<7))continue
    buf.push([r,lz*inv,-lx*inv,age-u*inv*(p.t-q.t),p.power,owner])
    break
   }
@@ -93,13 +93,13 @@ export function boat(i,grid=true,classic=false){
  const x=grid?s*[0,-4,4,-8,8,0,-9,9][i]:0,z=158+s*(grid?[34,27,27,21,21,18,31,31][i]:27)
  return {classic,charge:1,boost:0,lock:0,x,y:sea(x,z,0),z,vx:0,vy:0,vz:0,heading:s===1?0:Math.PI,speed:0,steer:0,throttle:0,slip:0,air:0,impact:0,
  yaw:0,roll:0,pitch:0,rPitch:0,rRoll:0,id:i,wake:new Wake(),passed:0,finish:0,crash:0,wakeHit:0,brake:0,stuck:0,
- draft:0,draftWake:null,draftLost:0,insideWake:false,cut:0,sling:0,slingCD:0,slingCount:0,slingSafe:false}
+ draft:0,draftLost:0,draftPush:0,draftFx:0,draftTime:0,draftEnergy:0,draftGain:0,draftSaving:0}
 }
 export function resetBoat(b,free,t){
  const g=gates[free?0:b.passed%N]
  let x=g.x-22*g.fx,z=g.z-22*g.fz
  Object.assign(b,boat(b.id,false,b.classic),{x,z,y:sea(x,z,t),heading:g.angle,passed:b.passed,charge:free?1:b.charge,
-  slingCount:b.slingCount,slingCD:b.slingCD})
+  draftTime:b.draftTime,draftEnergy:b.draftEnergy})
 }
 export function rank(b){
  const g=gates[b.passed%N],p=gates[(b.passed+N-1)%N]
@@ -238,8 +238,7 @@ export function contacts(boats){
   if(jvel>2)b.crash=o.crash=clamp(jvel/10)
  }
 }
-// Recheck the projected coast on every powered tick. The path is deliberately
-// longer than the extra push, leaving space to lift off the throttle.
+// Recheck the coast and gate exit before every powered tick.
 function safeRun(b,fx,fz){
  if(Math.abs(b.yaw)>.65||Math.abs(b.slip)>5||b.slow>0||b.overdrive>0)return false
  const look=b.speed*.9+6,x=b.x+look*fx,z=b.z+look*fz
@@ -268,65 +267,50 @@ function safeRun(b,fx,fz){
  }
  return true
 }
-function clearDraft(b){
- b.draft=0;b.draftWake=null;b.draftLost=0;b.insideWake=false
-}
-// Use the very same line source, longitudinal interpolation and lateral
-// propagation speed as buoyancy. An ocean crest or a crossing boat is not a tow.
-function followWake(b,sources,fx,fz,dt){
- if(b.slingCD>0||b.cut>0||b.finish||b.roam||b.speed<16||b.brake>.05||b.crash>.05){
-  clearDraft(b);return
- }
- let best=Infinity,line
- for(const s of sources){
-  const [r,nx,nz,age,power,o]=s
-  if(o.finish||o.speed<13||age<.10||age>1.35||power<.42||fz*nx-fx*nz<.87)continue
-  const dx=o.x-b.x,dz=o.z-b.z,front=dx*fx+dz*fz
-  if(front<4||front>65||o.passed<b.passed||o.passed>b.passed+1)continue
-  const offset=crestOffset(r,age)
-  if(offset>.7)continue
-  if(o.wake===b.draftWake){line=s;break}
-  if(front<best&&offset<-.08){line=s;best=front}
- }
- if(!line||(b.draftWake&&line[5].wake!==b.draftWake)){
-  // An occasional missing segment is normal in a bend or a patch of chop.
-  b.draftLost+=dt
-  if(b.draftLost>.12)clearDraft(b)
+// Sample the same trail segments used for buoyancy, including the quiet lane
+// between the crests. One tow at a time, even when several wakes overlap.
+function followWake(b,sources,fx,fz,dt,driving){
+ let found=false
+ if(!driving||b.finish||b.roam||b.crash>.05||b.speed<10){
+  b.draft=b.draftLost=0
   return
  }
- const [r,nx,nz,age,,o]=line
- const offset=crestOffset(r,age)
- b.draftWake=o.wake;b.draftLost=0
- if(offset<-.08)b.insideWake=true
- if(offset<0){
-  b.draft=clamp(b.draft+dt/.50)
- }else{
-  // Crossing from inside to outside needs actual lateral motion relative to
-  // the leader's path. Closing the gap straight ahead cannot count as a cut.
-  if(b.insideWake&&b.draft===1&&(b.vx*nx+b.vz*nz)*Math.sign(r)>1.15){
-   b.cut=.30
-   clearDraft(b)
-  }
-  b.insideWake=false
+ for(const [r,nx,nz,age,power,o] of sources){
+  if(o.finish||o.speed<10||age<.035||age>1.6||power<.20||fz*nx-fx*nz<.80)continue
+  if(o.passed<b.passed||o.passed>b.passed+1||o.vx*fx+o.vz*fz<o.speed*.55)continue
+  const dx=o.x-b.x,dz=o.z-b.z,front=dx*fx+dz*fz
+  if(front>=3.5&&front<=70&&Math.abs(r)<=Math.min(7,3.6+age*2.8)){found=true;break}
  }
+ if(found){
+  if(!b.draft)b.draftGain=0
+  b.draftLost=0
+  b.draft=Math.min(1,Math.max(.45,b.draft)+dt*1.5)
+ }else if(b.draft){
+  // Brief gaps are normal when the leader skips over chop. Fade quickly
+  // off the line so a pass carries momentum without a second launch.
+  b.draftLost+=dt
+  if(b.draftLost>.08)b.draft=Math.max(0,b.draft-dt*5)
+ }
+ if(b.draft)b.draftTime+=dt
 }
-function rideWake(b,fx,fz,input,dt){
- b.slingCD=Math.max(0,b.slingCD-dt)
- if(!b.sling&&!b.cut)return 0
- const driving=!b.finish&&b.crash<.05&&!input.slide&&input.brake<.05&&(input.throttle>.2||input.boost&&!b.classic)
- if(b.cut){
-  b.cut=Math.max(0,b.cut-dt)
-  const safe=driving&&b.air<=.3&&safeRun(b,fx,fz)
-  if(!safe&&b.cut>0&&driving)return 0 // allow the rider to straighten after cutting
-  b.cut=0;b.slingCD=2.6;b.slingCount++;b.slingSafe=safe
-  if(!b.classic)b.charge=clamp(b.charge+.12)
-  b.sling=safe?.72:0
- }else if(!driving||!safeRun(b,fx,fz))b.sling=0
- if(!b.sling)return 0
- b.sling=Math.max(0,b.sling-dt)
- // Pump pressure only, never a lateral or vertical impulse.
- if(b.air>.3)return 0
- return clamp(((b.classic?46:66)-b.speed)*2,0,b.classic?18:24)
+function rideWake(b,boats,fx,fz,driving,dt){
+ b.draftPush=0
+ if(b.draft&&driving&&b.air<=.3&&b.crash<=.05&&!b.finish&&!b.roam&&safeRun(b,fx,fz)){
+  // Check actual hulls, even when the boat ahead is briefly airborne or
+  // its wake has been lost. Keep the two passing lanes open.
+  let room=1
+  for(const o of boats){
+   if(o===b)continue
+   const dx=o.x-b.x,dz=o.z-b.z,front=dx*fx+dz*fz
+   if(front<=0||front>=10)continue
+   const side=Math.abs(dx*fz-dz*fx)
+   room=Math.min(room,clamp((front-4)/6)+clamp((side-1.2)/1.5))
+  }
+  const max=b.classic?7.8:13,limit=b.classic?45:65
+  b.draftPush=b.draft*room*clamp((limit-b.speed)*1.65,0,max)
+ }
+ b.draftFx=damp(b.draftFx,b.draftPush>0?b.draft:0,b.draftPush?9:5,dt)
+ return b.draftPush
 }
 const sources=[]
 export function tickBoat(b,boats,input,dt,t){
@@ -338,8 +322,22 @@ export function tickBoat(b,boats,input,dt,t){
  const active=fast&&input.boost&&brake<.1&&b.lock<=0&&b.charge>0
  b.lock=Math.max(0,b.lock-dt)
  b.boost=damp(b.boost,active?1:0,active?14:9,dt)
- const harvest=.055+.16*clamp(b.wakeHit*7)+.12*b.air+.20*clamp(Math.abs(b.slip)/10)*(slide?1:.18)
- b.charge=clamp(b.charge+dt*(active?-.29*tune.burn:b.boost>.15?0:harvest))
+ const driving=!slide&&brake<.05&&(throttle>.15||active)
+ const tow=driving&&!b.finish&&!b.roam&&b.crash<=.05?b.draft:0
+ const crest=.16*clamp(b.wakeHit*7)
+ const harvest=.055+crest+.12*b.air+.20*clamp(Math.abs(b.slip)/10)*(slide?1:.18)
+ const burn=.29*tune.burn
+ const normal=b.charge+dt*(active?-burn:b.boost>.15?0:harvest)
+ // Cap the combined crest and draft benefit. While spraying, refund only
+ // a fraction of the actual burn, including on endurance nozzles.
+ b.draftSaving=active?.45*tow:0
+ const recovery=active?burn*b.draftSaving:tow*Math.min(.22,.30-(b.boost>.15?0:crest))
+ b.charge=clamp(normal+(fast?dt*recovery:0))
+ if(fast&&tow){
+  const gain=b.charge-clamp(normal)
+  b.draftEnergy+=gain
+  if(!active)b.draftGain+=gain
+ }
  if(b.charge<=0&&active)b.lock=1.65
  b.steer=damp(b.steer,turn,fast?(turn?10:14):(turn?8.6:11),dt)
  b.throttle=damp(b.throttle,active?1:throttle,throttle||active?(fast?11:6):10,dt);b.brake=brake
@@ -354,7 +352,7 @@ export function tickBoat(b,boats,input,dt,t){
  const load=clamp((forward-8)/(fast?34:20))
  const torque=tune.torque+(tune.power-tune.torque)*load
  const jet=b.boost*clamp((tune.cap-forward)*1.9,0,24)*tune.jet
- const thrust=b.throttle*motor*torque+jet+rideWake(b,fx,fz,input,dt)-brake*(forward>1?(fast?26:17):5)
+ const thrust=b.throttle*motor*torque+jet+rideWake(b,boats,fx,fz,driving,dt)-brake*(forward>1?(fast?26:17):5)
  const drag=tune.drag*.00535*forward*Math.abs(forward)+.063*forward+Math.tanh(forward*2)*(.48+Math.abs(b.yaw)*planing*1.6)+Math.sign(forward)*slip*slip*.019
  forward+=dt*((thrust-drag)*water-.006*forward)
  forward=Math.max(-5.6,forward)
@@ -365,7 +363,7 @@ export function tickBoat(b,boats,input,dt,t){
  b.speed=Math.hypot(b.vx,b.vz)
  sources.length=0
  for(const o of boats)if(o!==b)o.wake.prepare(b,t,sources,o)
- followWake(b,sources,fx,fz,dt)
+ followWake(b,sources,fx,fz,dt,driving)
  function height(dx,dz){
   let y=sea(b.x+dx,b.z+dz,t)
   for(let i=0;i<sources.length;i++){const s=sources[i];y+=crossSection(s[0]+dx*s[1]+dz*s[2],s[3],s[4])}

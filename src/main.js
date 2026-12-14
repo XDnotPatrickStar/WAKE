@@ -131,7 +131,7 @@ function prepareCourse(){
 const models=Array.from({length:8},(_,i)=>createCraft(i))
 scene.add(...models)
 const fx=createEffects(scene,camera)
-let elimination=null,weather=0,passCount=0,passText='',passUntil=0
+let elimination=null,weather=0,draftCueAt=0
 const gearRace=m=>m==='battle'||m==='storm'
 const cupMode=m=>m==='race'||m==='battle'
 let useItem=false,seed=0,cup=null,tour=false,lapReverse=false,alertUntil=0
@@ -339,7 +339,7 @@ function start(m,advance=false){
  mode=m;choose(modes.indexOf(m));prepareCourse();t=0;phase=m==='free'?'run':'count';count=3.12
  elimination=m==='storm'?beginStorm():null
  weather=elimination?stormLevel(0):opt.rain?.88:0
- passCount=passUntil=0
+ draftCueAt=0
  show('draft',false);show('cutPanel',false)
  alertUntil=0;slot.reset();useItem=false
  $('#match').textContent=(cup?'巡回杯　'+(cup.stage+1)+' / '+maps.length+'　':'')+maps[mapId].name+'　 /　'+maps[mapId].tip
@@ -450,8 +450,8 @@ function help(){
   ['AI 难度 / 巡回杯','I / X'],['车库 / 分类 / 方案','U　 ·　Q E　 ·　Z X']
  ]
  const tips=[
-  ['借浪超车','车速超过 58 km/h，跟进前艇的 V 形尾浪约半秒。看到「向外切浪」后，轻点左或右越过浪脊，回正并保持油门。'],
-  ['贴水推进','前方安全时会短暂加速，腾空时暂停推力。临近岸边或急弯，切浪可为极速动力回充 12%。'],
+  ['自动跟浪','按住油门，跟在前艇两道白浪之间就能持续加速。直道上留出约 15 至 35 米，追近后从旁边超车。'],
+  ['跟浪回能','极速动力跟浪时持续回能，按住冲刺可节省最多 45% 能量。腾空、靠岸或接近急弯时限制推力，仍可回能。'],
   ['风暴淘汰赛','8 艇出发，每 30 秒淘汰末位。先比过门数，再比到下一道门的距离。风浪逐渐增强，撑过 7 轮夺冠。'],
   ['天气与时段','其他模式可选晴朗或雷雨。夜幕都市固定为夜晚。道具竞速和 AI 竞速可开启六站巡回杯。'],
   ['道具对抗','穿过粉色闪电拾取。浪涌影响附近对手，漩涡留在艇后。超频加速，逆潮锁定领跑艇，金环预警时用护盾格挡。']
@@ -593,10 +593,9 @@ function simulation(dt){
   const control=a.id||auto?aiInput(a,boats,opt.level):input()
   tickBoat(a,boats,control,dt,t)
   if(!a.id){
-   if(a.slingCount>passCount){
-    passCount=a.slingCount;passUntil=t+1.05
-    passText=a.slingSafe?'借浪推进':a.classic?'切浪完成':'借浪回能  +12%'
-    fx.cue(a.slingSafe?'score':'get')
+   if(a.draftFx>.32){
+    if(t>=draftCueAt)fx.cue('draft')
+    draftCueAt=t+1.4
    }
    peak=Math.max(peak,a.speed*3.6)
    if(a.boost>.5)boostTime+=dt
@@ -709,7 +708,7 @@ function view(dt,boats,t){
   const eyex=b.x-fx*r,eyez=b.z-fz*r
   camera.position.set(eyex,Math.max(sea(eyex,eyez,t)+.39,camHeight+y+kick*Math.sin(t*44)*.095),eyez)
   aim.set(b.x+fx*5.6,camHeight*.4+.41+smSpeed*.35,b.z+fz*5.6)
-  camera.fov=[54,60,51][opt.view]+smSpeed*(b.classic?11:15)+b.boost*(opt.shake?8.5:3)
+  camera.fov=[54,60,51][opt.view]+smSpeed*(b.classic?11:15)+b.boost*(opt.shake?8.5:3)+(opt.shake?3.6*b.draftFx*(1-.5*b.boost):0)
   camera.lookAt(aim);camera.rotateZ(camRoll+yawShake)
   forceCam=false
  }
@@ -801,13 +800,16 @@ function showPack(b){
 function stormHud(b){
  show('cutPanel',!!elimination&&phase==='run')
  show('watch',!elimination)
- const surge=t<passUntil
- const drafting=multiplayer(mode)&&phase==='run'&&(b.draft>.04||surge)
+ const drafting=multiplayer(mode)&&phase==='run'&&b.draft>.06
+ const pulling=drafting&&b.draftFx>.14
  show('draft',drafting)
+ $('#hud').classList.toggle('towing',pulling)
  if(drafting){
-  $('#draft i').style.transform='scaleX('+(surge?1:b.draft)+')'
-  $('#draft b').textContent=surge?passText:b.draft>=.99?'向外切浪':'跟浪蓄力'
-  $('#draft').classList.toggle('ready',surge||b.draft>=.99)
+  const full=b.charge>=.9999,saving=b.draftSaving>0
+  $('#draft b').textContent=pulling?'跟浪加速':'跟浪中'
+  show('draftPower',!b.classic)
+  if(!b.classic)$('#draftPower').textContent=saving?'冲刺省能 '+Math.round(100*b.draftSaving)+'%':
+    full?'能量已满':b.draftGain<.005?'持续回能':'回能 +'+Math.round(100*b.draftGain)+'%'
  }
  if(!elimination)return
  const left=Math.max(0,elimination.next-elapsed)
@@ -842,12 +844,12 @@ function hud(){
  const v=Math.round(b.speed*3.6)
  $('#speed').textContent=v;$('#rpm').style.strokeDashoffset=100-clamp(v/(b.classic?130:220))*100
  $('#hud').classList.toggle('firing',b.boost>.28)
- $('#boostGlow').style.opacity=opt.shake?b.boost:0
+ $('#boostGlow').style.opacity=opt.shake?Math.max(b.boost,b.draftFx*.55):0
  $('#charge i').style.transform='scaleX('+b.charge+')'
  $('#charge span').textContent=Math.round(b.charge*100)+'%'
  $('#charge strong').textContent=gamepadAvailable?'A':'SHIFT'
  $('#charge b').textContent=b.lock>0?'冷却':b.boost>.28?'喷射中':'冲刺'
- const signal=b.wakeHit>.12?'穿越尾浪':b.air>.83?'腾空':Math.abs(b.slip)>6?'侧滑':b.brake&&b.speed<5?'倒车':''
+ const signal=!b.draft&&b.wakeHit>.12?'穿越尾浪':b.air>.83?'腾空':Math.abs(b.slip)>6?'侧滑':b.brake&&b.speed<5?'倒车':''
  if(t>=statusUntil){actionText=signal;if(signal)statusUntil=t+.42}
  $('#motion').textContent=actionText
  $('#count').textContent=phase==='count'&&count<=3?Math.ceil(count):!free&&phase==='run'&&elapsed<.76?'GO!':''
@@ -869,6 +871,7 @@ function hud(){
  const hint=elapsed<7||free&&(b.speed<2||elapsed<13)
  show('hints',hint);if(hint)$('#hints').textContent=gamepadAvailable?'RT 油门　 LT 刹车　 X 侧滑　 Y 复位　 LB 换台　 RB 切歌':'W S 油门 / 刹车　 A D 转向　 空格 侧滑　 R 复位　 B 换台　 N 切歌　 Esc 暂停'
  if(hint&&gearRace(mode))$('#hints').textContent=gamepadAvailable?'RT 油门　 X 侧滑　 A 冲刺　 十字键 ↑ 使用道具　 Y 复位':'W S 油门 / 刹车　 A D 转向　 Shift 冲刺　 空格 侧滑　 E 使用道具　 R 复位'
+ if(race&&elapsed>=4&&hint)$('#hints').textContent=b.classic?'按住油门，跟在前艇的白浪里自动加速':'按住油门，跟在前艇的白浪里自动加速、回能'
  if(free&&elapsed>=5)$('#hints').textContent='1 微浪　 2 标准　 3 大浪　 鼠标拖动环视　 Q 回望　 R 返回起点'
  if(free&&Math.hypot(b.x-180,b.z)>695&&t>=tipUntil)tip('接近航行边界　请转向',1)
  if(frames%2===0)drawMap()

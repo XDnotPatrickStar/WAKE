@@ -15,6 +15,10 @@ export function initSeries(first,count){
  }
  return {order,stage:0,points:awards.map(()=>0),places:awards.map(()=>[])}
 }
+export function draftReport(me){
+ const recovery=me.classic?'':'　/　累计回能与节省　'+me.draftEnergy.toFixed(2)+' 管'
+ return '<div class="tally">跟浪　'+me.draftTime.toFixed(1)+' 秒'+recovery+'</div>'
+}
 export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
  // Score the field at the player's finish. Riders still on the course are
  // classified by gate progress, without extrapolating a fabricated time.
@@ -39,7 +43,8 @@ export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
    (cup?cup.points[id]:battle?b.hits:b.finish?'完赛':Math.max(0,b.passed-1)+' 门')+'</span></div>'
  })
  html+='</div>'
- html+='<div class="tally">借浪 '+me.slingCount+(battle?'　 /　使用 '+me.uses+'　 /　命中 '+me.hits+'　 /　格挡 '+me.blocks+'　 /　拾取 '+me.pickups:'')+'</div>'
+ html+=draftReport(me)
+ if(battle)html+='<div class="tally">使用 '+me.uses+'　 /　命中 '+me.hits+'　 /　格挡 '+me.blocks+'　 /　拾取 '+me.pickups+'</div>'
  return {title,html,more}
 }
 

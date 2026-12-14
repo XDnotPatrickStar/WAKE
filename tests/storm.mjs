@@ -61,26 +61,31 @@ try{
  await shot('night')
  await page.evaluate(()=>wake.home());await press('y')
  assert.ok((await report()).night)
- // Follow a real opponent off the Night City starting grid. Only send
- // throttle and steering inputs, with no boat edits or forced wake samples.
- const cut=await page.evaluate(()=>{
+ // Follow an opponent directly off the Night City grid with throttle only.
+ const run=await page.evaluate(()=>{
   const original=crypto.getRandomValues
   crypto.getRandomValues=a=>{a[0]=1;return a}
   try{wake.start('race')}finally{crypto.getRandomValues=original}
-  const key=(code,on)=>dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code}))
-  wake.step(313);key('KeyW',true)
+  wake.step(313)
+  dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}))
   const b=wake.boats[0]
-  for(let i=0;i<360&&b.draft<1;i++)wake.step(1)
-  const charged=b.draft===1
-  wake.step(5);key('KeyA',true);wake.step(20);key('KeyA',false)
-  key('KeyD',true);wake.step(19);key('KeyD',false)
-  for(let i=0;i<130&&!b.slingCount;i++)wake.step(1)
-  return {charged,safe:b.slingSafe,count:b.slingCount}
+  wake.step(170)
+  return {strength:b.draft,time:b.draftTime,push:b.draftPush}
  })
- assert.deepEqual(cut,{charged:true,safe:true,count:1})
- await shot('pass',100)
- assert.equal(await page.locator('#draft b').textContent(),'借浪推进')
- await page.keyboard.up('w');await page.evaluate(()=>wake.home())
+ assert.ok(run.strength>.9&&run.time>.45&&run.push>0,JSON.stringify(run))
+ await shot('full-charge',50)
+ assert.equal(await page.locator('#draft b').textContent(),'跟浪加速')
+ assert.equal(await page.locator('#draftPower').textContent(),'能量已满')
+ await page.keyboard.down('Shift')
+ await page.waitForFunction(()=>document.querySelector('#draftPower').textContent==='冲刺省能 45%',null,{timeout:2400})
+ await shot('saving',425)
+ await page.keyboard.up('Shift')
+ await page.waitForFunction(()=>/回能 \+[1-9]/.test(document.querySelector('#draftPower').textContent),null,{timeout:1800})
+ await shot('pass',90)
+ await page.keyboard.up('w')
+ await tick(10)
+ await page.waitForFunction(()=>document.querySelector('#draft').hidden)
+ await page.evaluate(()=>wake.home())
  await press('ArrowRight');await wait();await press('ArrowRight');await wait()
  await press('ArrowUp','ArrowUp','i','i','Enter')
  await page.evaluate(()=>{wake.drive(true);wake.step(660)})
@@ -90,7 +95,7 @@ try{
  // opponent grid cannot make the win-path check intermittent.
  const rounds=await page.evaluate(()=>{
   const original=crypto.getRandomValues
-  crypto.getRandomValues=a=>{a[0]=25;return a}
+  crypto.getRandomValues=a=>{a[0]=23;return a}
   try{wake.start('storm')}finally{crypto.getRandomValues=original}
   wake.drive(true);wake.step(660)
   const rounds=[]
@@ -115,6 +120,7 @@ try{
  assert.equal(rounds.at(-1).phase,'done')
  assert.equal(rounds.at(-1).place,1)
  await shot('win')
+ assert.match(await page.locator('#content .tally').textContent(),/跟浪.*秒.*回能与节省.*管/)
  assert.equal(await page.locator('.board>div').count(),9)
  assert.equal((await report()).weather,1)
  await press('Escape','ArrowDown','Enter')
