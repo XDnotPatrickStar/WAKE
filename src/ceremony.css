@@ -1,0 +1,41 @@
+/* Live broadcast treatment. Letterbox belongs only to the cinematic cut. */
+body[data-ceremony] :is(#hud,#radio,#menu,#modal,#gridLamps){visibility:hidden!important}
+#broadcastFilm{
+ position:fixed;inset:0;z-index:18;overflow:hidden;
+ color:#fff;text-shadow:0 .07em .32em #06162340;
+ background:linear-gradient(to bottom,#06132080,transparent 29%,transparent 49%,#031421b0);
+ font:600 calc(2 * var(--u)) 'Microsoft YaHei UI','Microsoft YaHei',sans-serif
+}
+#broadcastFilm[data-shot=podium]{background:linear-gradient(to bottom,#0003,transparent 21%,transparent 78%,#0002)}
+#broadcastFilm::before,#broadcastFilm::after{
+ content:"";position:absolute;left:0;right:0;height:5.6vh;background:#050d15
+}
+#broadcastFilm::before{top:0}
+#broadcastFilm::after{bottom:0}
+#broadcastFilm .filmRibbon,#broadcastFilm .filmTag,#broadcastFilm .filmLegend div{
+ font:650 .83em 'Bahnschrift','Arial',sans-serif;letter-spacing:.16em
+}
+#broadcastFilm .filmRibbon{position:absolute;display:flex;align-items:center;gap:1.35em;left:5.7vw;top:10.3vh}
+#broadcastFilm .filmRibbon canvas{width:7em;height:auto}
+#broadcastFilm .filmRibbon span{border-left:1px solid #ffffff8f;padding:.1em 0 .1em 1.45em}
+#broadcastFilm .filmTag{position:absolute;right:5.5vw;top:10.5vh;letter-spacing:.13em;line-height:1.33em}
+#broadcastFilm .filmLegend{position:absolute;bottom:13.5vh;left:5.7vw;display:grid;gap:.55em;max-width:72vw}
+#broadcastFilm .filmLegend div{font-weight:700;display:flex;align-items:center;gap:.77em}
+#broadcastFilm .filmLegend div::before{content:"";width:2em;height:.19em;background:#20f0d3}
+#broadcastFilm .filmLegend strong{font-weight:900;font-size:3.08em;line-height:1.28em;letter-spacing:.012em}
+#broadcastFilm .filmLegend span{font-size:1em;font-weight:500;letter-spacing:.095em;opacity:.92}
+#broadcastFilm[data-shot=grid] .filmLegend strong{font-size:2.15em}
+#broadcastFilm[data-shot=podium] .filmLegend{display:none}
+#broadcastFilm button{
+ position:absolute;bottom:10.1vh;right:5.4vw;display:flex;align-items:center;gap:.72em;
+ color:#f8fafb;line-height:1.2;font-size:.9em;text-shadow:inherit;padding:.7em 1em;
+ background:#06132180;transition:background-color .22s
+}
+#broadcastFilm button:hover{background:#061321ce}
+#broadcastFilm button svg{width:.91em}
+#broadcastFilm button kbd{font:550 .9em 'Bahnschrift',sans-serif;letter-spacing:.05em;color:inherit;background:none;border:1px solid #eef8ff99;border-radius:.18em;padding:.14em .38em}
+#broadcastFilm .filmProgress{position:absolute;bottom:5.6vh;left:0;right:0;height:max(2px,.23vh);background:#0bdbc0;transform-origin:left;transform:scaleX(0)}
+#broadcastFilm .filmFade{position:absolute;inset:0;background:#050d15;pointer-events:none}
+#gridLamps{position:fixed;display:flex;gap:calc(.65 * var(--u));z-index:4;left:50%;top:25%;transform:translate(-50%);padding:calc(1.1 * var(--u));background:#03131ce8;box-shadow:0 .9vh 3vh #00111d60;pointer-events:none}
+#gridLamps i{display:block;width:calc(5.1 * var(--u));aspect-ratio:1;border-radius:50%;background:#1a2631;box-shadow:inset 0 .25vh .65vh #000}
+#gridLamps i.on{background:radial-gradient(circle at 50% 39%,#ff947f,#ff442e 48%,#e81a18 95%);box-shadow:inset 0 0 0 .19vh #ff6c5d,0 0 2vh #ff463a8a}

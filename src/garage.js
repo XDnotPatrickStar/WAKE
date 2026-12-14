@@ -3,6 +3,8 @@ import {parts,cleanTune,tuning} from './tuning.js'
 import {setRunningLights} from './craft.js'
 import {createStudio} from './studio.js'
 import {drivers} from './series.js'
+import {available} from './catalog.js'
+import {boutique} from './shop.js'
 
 const tabs=['车手','艇身','性能']
 const rows=[['suit','helmet','visor','number'],['hull','decal','kit'],['pump','nozzle','fins']]
@@ -12,13 +14,19 @@ const clean=raw=>({...cleanStyle(raw),...cleanTune(raw)})
 const count=k=>k==='number'?100:(parts[k]||styleOptions[k]).length
 const name=(k,i)=>k==='number'?num(i):parts[k]?.[i][0]??styleOptions[k][i].name
 const $=s=>document.querySelector(s)
-export function garage(scene,model,stored,commit,cue){
+export function garage(scene,model,stored,commit,cue,market={}){
+ const choices=k=>Array.from({length:count(k)},(_,i)=>i).filter(i=>available(market,k,i))
+ function owned(raw){
+  const gear=clean(raw)
+  for(const k in gear)if(!available(market,k,gear[k]))gear[k]=0
+  return gear
+ }
  const base=[
-  clean(stored),
+  owned(stored),
   clean({number:42,helmet:1,suit:1,visor:1,hull:1,kit:3,decal:1,pump:1,nozzle:1,fins:1}),
   clean({number:93,helmet:3,suit:3,visor:3,hull:3,kit:1,decal:2,pump:2,nozzle:2,fins:2})
  ]
- let slots=base.map((d,i)=>stored?.slots?.[i]?clean(stored.slots[i]):d)
+ let slots=base.map((d,i)=>stored?.slots?.[i]?owned(stored.slots[i]):d)
  let active=[1,2].includes(stored?.active)?stored.active:0,slot,working
  let studio,current=slots[active],draft,tab=1,row=0,spin=null,typed=''
  const root=$('#garage')
@@ -29,15 +37,16 @@ export function garage(scene,model,stored,commit,cue){
   const driver=drivers[0]
   driver.num=num(current.number);driver.color=styleOptions.hull[current.hull].color
   $('#garageKey strong').textContent=driver.num
-  $('#garageKey small').textContent=mod().modified?'改装组':'原厂组'
+  $('#garageKey small').textContent=String.fromCharCode(65+active)+'　'+(mod().modified?'改装组':'原厂组')
   $('#garageKey').style.setProperty('--paint',driver.color)
-  $('#garageKey strong').style.color=[0,4,5,7].includes(current.hull)?'#fff':'#062137'
+  const rgb=parseInt(driver.color.slice(1),16)
+  $('#garageKey strong').style.color=((rgb>>16)*.299+(rgb>>8&255)*.587+(rgb&255)*.114)<155?'#fff':'#062137'
  }
  install()
  const choice=(k,i)=>{
   const entry=styleOptions[k]?.[i]
   if(!entry||k==='decal'||k==='kit')return ''
-  return '<i style="--swatch:'+entry.color+';--trim:'+(entry.accent||entry.color)+'"></i>'
+  return '<i style="--swatch:'+entry.color+';--trim:'+(entry.end||entry.accent||entry.color)+'"></i>'
  }
  function draw(){
   const picker=$('#buildSlots')
@@ -57,9 +66,11 @@ export function garage(scene,model,stored,commit,cue){
   const tray=$('#choices'),isNumber=k==='number'
   const swatch=['hull','helmet','visor','suit'].includes(k)
   tray.className=swatch?'palette':''
-  tray.innerHTML=isNumber?'<span>输入两位数字　00 – 99</span>':Array.from({length:count(k)},(_,i)=>
+  const visible=choices(k)
+  tray.innerHTML=isNumber?'<span>输入两位数字　00 – 99</span>':visible.map(i=>
    '<button title="'+name(k,i)+'" class="'+(i===n?'chosen':'')+'">'+(swatch?choice(k,i):name(k,i))+'</button>').join('')
-  if(!isNumber)for(const [i,btn] of [...tray.children].entries())btn.onclick=()=>step(i-n)
+  if(!isNumber)for(const [i,btn] of [...tray.children].entries())btn.onclick=()=>step(i-visible.indexOf(n))
+  tray.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
   $('#garageTip').textContent=tab===2?parts[k][n][1]:''
   $('#garageTip').hidden=tab!==2
   const tune=tuning(draft)
@@ -73,7 +84,7 @@ export function garage(scene,model,stored,commit,cue){
    }
    stats.innerHTML=list[k].map(([label,v])=>{
     const delta=Math.round((v-1)*100)
-    return '<div>'+label+' <b style="color:'+(delta>0?'#dafe33':delta<0?'#ffab82':'#c0d9ea')+'">'+(delta>0?'+':'')+delta+'%</b><span><em style="width:'+v*70+'%"></em></span></div>'
+    return '<div>'+label+' <b style="color:'+(delta>0?'#008470':delta<0?'#b65b31':'#546871')+'">'+(delta>0?'+':'')+delta+'%</b><span><em style="width:'+v*70+'%"></em></span></div>'
    }).join('')
   }
   $('#pilotNo').textContent=num(draft.number)
@@ -89,29 +100,50 @@ export function garage(scene,model,stored,commit,cue){
  }
  function selectRow(i){
   row=(i+rows[tab].length)%rows[tab].length;typed=''
-  studio.focus(key());draw();cue()
+  studio.focus(key()==='kit'&&draft.kit===4?'bow':key());draw();cue()
  }
  function refresh(){
-  if(tab!==2)model.userData.customize(draft)
+  model.userData.customize(draft)
   draw();cue()
  }
  function step(delta){
   const k=key()
-  draft[k]=(draft[k]+delta+count(k))%count(k);typed='';refresh()
+  const ids=choices(k)
+  const previous=draft[k]
+  draft[k]=ids[(ids.indexOf(previous)+delta+ids.length)%ids.length]
+  if(k==='kit'&&(previous===4||draft[k]===4))studio.focus(draft[k]===4?'bow':'kit')
+  typed='';refresh()
  }
  function reset(){
   for(const k of rows[tab])draft[k]=clean()[k]
   typed='';refresh()
  }
  function close(apply){
-  if(apply){slots=working;active=slot;current=slots[active]}
+  if(apply){
+   if(market.save&&market.save({slots:working,active:slot})===false){
+    $('#garageTip').hidden=false;$('#garageTip').textContent=market.error?.()||'方案未保存。';return
+   }
+   slots=working;active=slot;current=slots[active]
+  }
   root.hidden=true;spin=null;scene.add(model);install();cue()
-  commit({slots,active},apply)
+  commit({slots,active},apply&&!market.save)
  }
- function open(){
+ const shop=boutique(root,market,{
+  cue,current:()=>current,letter:()=>String.fromCharCode(65+active),
+  preview:look=>model.userData.customize(look),
+  equip:gear=>{
+   const next=slots.map((s,i)=>i===active?owned(gear):s)
+   if(!market.save||market.save({slots:next,active})===false)return false
+   slots=next;current=slots[active];install();return true
+  },
+  focus:k=>studio.focus(k),exit:()=>close(false)
+ })
+ function open(store=false){
   studio??=createStudio()
   working=slots.map(s=>({...s}));slot=active;draft=working[slot];tab=1;row=0;typed=''
-  root.hidden=false;setRunningLights(false);studio.show(model);draw();cue()
+  root.hidden=false;setRunningLights(false);studio.show(model)
+  if(store===true)return shop.open()
+  draw();cue()
  }
  const pad=$('#turntable')
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);spin=e.pointerId}
@@ -123,6 +155,7 @@ export function garage(scene,model,stored,commit,cue){
  $('#apply').onclick=()=>close(true)
  $('#cancel').onclick=()=>close(false)
  function input(code){
+  if(shop.active())return shop.input(code)
   if(code==='Escape')return close(false)
   if(code==='Enter')return close(true)
   if(code==='Space')return studio.focus(null)

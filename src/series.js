@@ -45,7 +45,7 @@ export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
  html+='</div>'
  html+=draftReport(me)
  if(battle)html+='<div class="tally">使用 '+me.uses+'　 /　命中 '+me.hits+'　 /　格挡 '+me.blocks+'　 /　拾取 '+me.pickups+'</div>'
- return {title,html,more}
+ return {title,html,more,pos,order}
 }
 
 // The same Catmull–Rom spline as the boat controller, expressed as cubic Bézier segments.
@@ -72,8 +72,9 @@ import caldera from './postcards/caldera.jpg'
 import night from './postcards/night.jpg'
 import peaks from './postcards/peaks.jpg'
 import jungle from './postcards/rainforest.jpg'
-const art=[coral,port,caldera,night,peaks,jungle]
-const stars=[1,3,5,4,5,4]
+import bay from './postcards/whitebay.jpg'
+export const art=[coral,port,caldera,night,peaks,jungle,bay]
+const stars=[1,3,5,4,5,4,4]
 export function difficulty(id){
  const n=stars[id]
  const shape='M9 1.2 11.44 6.25 17 7.03 12.96 10.92 13.93 16.5 9 13.84 4.07 16.5 5.04 10.92 1 7.03 6.56 6.25Z'

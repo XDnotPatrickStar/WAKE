@@ -10,13 +10,13 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("WAKE / 破浪")]
 [assembly: AssemblyProduct("WAKE / 破浪")]
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 internal sealed class WakeGame : Form {
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
     private readonly WebView2 view = new WebView2();
     private readonly string app = AppDomain.CurrentDomain.BaseDirectory;
-    private readonly bool check, night, peaks, storm;
+    private readonly bool check, night, peaks, storm, bay;
     private readonly string suite;
     private bool fullScreen = false;
     private Rectangle oldBounds;
@@ -27,14 +27,15 @@ internal sealed class WakeGame : Form {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new WakeGame(Array.IndexOf(args, "--verify") >= 0, Array.IndexOf(args, "--night") >= 0, Array.IndexOf(args, "--peaks") >= 0, Array.IndexOf(args, "--storm") >= 0));
+        Application.Run(new WakeGame(Array.IndexOf(args, "--verify") >= 0, Array.IndexOf(args, "--night") >= 0, Array.IndexOf(args, "--peaks") >= 0, Array.IndexOf(args, "--storm") >= 0, Array.IndexOf(args, "--bay") >= 0));
     }
 
-    public WakeGame(bool test, bool nightRace, bool canyon, bool monsoon) {
+    public WakeGame(bool test, bool nightRace, bool canyon, bool monsoon, bool arena) {
         check = test;
         night = nightRace;
         peaks = canyon;
         storm = monsoon;
+        bay = arena;
         suite = Path.GetFullPath(Path.Combine(app, "..", "tests"));
         Text = "WAKE / 破浪";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -101,7 +102,7 @@ internal sealed class WakeGame : Form {
                     Close();
                 }
             };
-            core.Navigate(new Uri(game).AbsoluteUri+(check?"?test&map=5&storm":storm?"?map=5&storm":peaks?"?map=4":night?"?map=3":""));
+            core.Navigate(new Uri(game).AbsoluteUri+(check?"?test&map=6&storm":bay?"?map=6":storm?"?map=5&storm":peaks?"?map=4":night?"?map=3":""));
         } catch (Exception ex) {
             if (IsDisposed) return;
             if(check) {
@@ -129,6 +130,6 @@ internal sealed class WakeGame : Form {
         using(var s=File.Create(Path.Combine(suite,"native-drive.jpg")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,s);
         await Task.Delay(3200);
         File.AppendAllText(file,await core.ExecuteScriptAsync("wake.report()")+"\n");
-        if(await core.ExecuteScriptAsync("wake.report().mapId===5 && wake.report().boats.length===8 && wake.report().boats[0][0]>=1")!="true")throw new Exception("No progress");
+        if(await core.ExecuteScriptAsync("wake.report().mapId===6 && wake.report().boats.length===8 && wake.report().boats[0][0]>=1")!="true")throw new Exception("No progress");
     }
 }

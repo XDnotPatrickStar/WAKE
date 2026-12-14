@@ -35,7 +35,7 @@ try{
  await shot('use')
  await press('Escape');await shot('pause');await press('Escape')
  const rounds=await page.evaluate(()=>wake.atlas.maps.length)
- assert.equal(rounds,6)
+ assert.equal(rounds,7)
  for(let k=0;k<rounds;k++){
   if(k){await press('Enter');await wait();await page.evaluate(()=>wake.drive(true));await tick(360)}
   await tick(380);await shot('turn'+k)

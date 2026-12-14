@@ -1,0 +1,105 @@
+/* The store and garage use the same turntable, light rig and type scale. */
+#garage{--pool:#0bdbc0;--ink:#0a2131;--paper:#f4f6f3;--rule:#19354324;--acid:var(--pool);background:linear-gradient(0deg,#071924d9,transparent 25%),linear-gradient(180deg,#06162586,transparent 20%);font-size:calc(2 * var(--u));font-weight:500}
+#garage.shopping{background:linear-gradient(0deg,#061723 0%,#071a27dd 15%,transparent 38%),linear-gradient(180deg,#091b276e,transparent 20%)}
+#garage.shopping>:not(#shop,#turntable){display:none}
+#garage .kicker,#shop small{font:600 .8em var(--font);letter-spacing:.18em}
+#shop kbd,#garage kbd{border-radius:2px;font-size:.83em;font-weight:500;background:transparent;border-color:#ffffff59;margin-right:.24em}
+#garage button{transition:background-color .12s,color .12s}
+#garage button:hover{background-color:#ffffff15;color:white}
+#storePanel,#buildPanel{position:absolute;inset:0 auto 0 0;width:37.5vw;height:100%;background:var(--paper);color:var(--ink);padding:5.35vh 3.65vw 4vh;display:flex;flex-direction:column;box-shadow:0 0 10vw #021a2520}
+#buildPanel{box-shadow:none;height:calc(100% - 10.5vh);padding-bottom:2vh}
+#garage:not(.shopping):before{content:"";position:absolute;bottom:0;top:0;width:37.5vw;background:var(--paper)}
+#storePanel header{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:1.5em}
+#shop header small,#garage .kicker,#purchase small{color:#027d73}
+#shop h2,#buildPanel h2{font-size:2.08em;line-height:1.12;letter-spacing:-.016em;font-style:normal;color:inherit;font-weight:700;margin:.31em 0 0}
+#buildPanel h2{margin-bottom:.8em}
+#wallet{font:600 1.31em var(--font);display:flex;align-items:baseline;gap:.23em}
+#wallet span{font-size:.59em;letter-spacing:.08em;color:#0d6d65}
+#garage #storePanel button,#garage #buildPanel button{color:inherit;transform:none;outline-offset:-2px}
+#garage #storePanel button:hover,#garage #buildPanel button:hover{color:#075952;background-color:#153c470a}
+#garage #storePanel kbd,#garage #buildPanel kbd{border-color:var(--rule)}
+#families,#garageTabs{margin:0;display:flex;gap:1.25em;border-bottom:1px solid var(--rule)}
+#families button,#garageTabs button{flex:none;font-size:1.08em;font-weight:600;padding:.7em .08em;border-bottom:.15em solid transparent;letter-spacing:0;opacity:.57}
+#garage #garageTabs .chosen,#garage #families .selected{opacity:1;color:var(--ink);border-color:#04897e;background:none}
+#shelves{display:flex;align-items:center;gap:.45em;font-size:.87em;padding:1.2em 0;white-space:nowrap}
+#shelves:after{content:attr(data-count);margin-left:auto;color:#56747c;font:500 .94em var(--font);letter-spacing:.04em}
+#shelves button{padding:.55em 1.22em;font-size:.96em;letter-spacing:.04em}
+#garage #storePanel #shelves .selected{background:var(--ink);color:var(--paper)}
+#shelfRows,#choices{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8c9da3 transparent}
+#shelfRows::-webkit-scrollbar,#choices::-webkit-scrollbar{width:4px}
+#shelfRows::-webkit-scrollbar-thumb,#choices::-webkit-scrollbar-thumb{background:#c6d2d1}
+#shelfRows{flex:1;min-height:0;border-top:1px solid var(--rule)}
+#shelfRows button{display:grid;grid-template-columns:auto 1fr auto;gap:.95em;align-items:center;width:100%;text-align:left;min-height:calc(6.65 * var(--u));font-size:.98em;padding:.56em .9em .56em .75em;border-bottom:1px solid var(--rule);font-weight:600}
+#shelfRows button>span:last-child{font-size:.9em;font-weight:500;font-family:var(--font),"Microsoft YaHei UI";font-variant-numeric:tabular-nums}
+#shelfRows button small{font-size:.77em;color:#55717d;letter-spacing:.05em}
+#garage #storePanel #shelfRows button.selected{background:#d5efea;box-shadow:inset .21em 0 #009283;color:#045850}
+.chip{display:block;width:1.75em;height:1.75em;background:var(--chip);border-radius:2px;box-shadow:inset 0 0 0 1px #15233113}
+.chip.hull{border-radius:50%;box-shadow:inset 0 0 0 1px #20394e14,inset 0 -.09em .18em #2633302b}
+.chip.visor{border-radius:.15em .15em .45em .45em;height:1.18em}
+.chip.pump,.chip.nozzle{width:1.78em;height:1.78em;display:grid;place-items:center;background:#183242}
+.chip.pump:after,.chip.nozzle:after{content:"";display:block;width:.67em;height:.67em;border:.21em double var(--tint);border-radius:50%}
+.shelfEnd,#storeTools,#storeTop,#storeDetails,#gFooter{display:flex;align-items:center;justify-content:space-between}
+.shelfEnd{padding-top:1.15em;font-size:.84em;color:#465b65;border-top:1px solid var(--rule)}
+#garage #storePanel #extras{padding:.35em 0 .35em .72em;color:#007f71;font-weight:600}
+#storeTop,#storeTools,#storeDetails{position:absolute;left:41.3vw;right:3.8vw}
+#storeTop{top:5.6vh;font-size:.95em;letter-spacing:.06em}
+#storeSlot{font-family:var(--font),"Microsoft YaHei UI"}
+#storeClose{padding:.38em .65em;background:#0b202a5c}
+#storeTools{bottom:3.8vh;color:#c0d1d9;font-size:.85em;gap:1em}
+#storeTools span{margin-right:auto}
+#storeTools button{padding:.36em}
+#storeDetails{bottom:10.5vh;align-items:flex-end;border-bottom:1px solid #d4f5ff38;padding-bottom:1.35em;gap:1.2em}
+#storeDetails #storeSerial{letter-spacing:.1em;color:#84f3df;font-family:var(--font),"Microsoft YaHei UI"}
+#storeInfo{font-size:.9em;line-height:1.5;color:#d9e2e5;margin-top:.59em;max-width:29em;text-wrap:pretty}
+#storeDifferences{display:flex;gap:1.1em;font-size:.87em;color:#daecef}
+#storeDifferences div{margin-top:.5em}
+#storeDifferences [data-delta="1"]{color:#67f8d9}
+#storeDifferences [data-delta="-1"]{color:#ffc78e}
+#storePrice{display:grid;gap:.6em;flex-shrink:0}
+#storePrice span{text-align:right;font:600 1.1em var(--font),"Microsoft YaHei UI",sans-serif;letter-spacing:.02em}
+#shop #checkout,#shop #purchaseNow,#garage #buildPanel #apply{background:var(--pool);font-weight:600;color:var(--ink);padding:.94em 1em;min-width:11.8em}
+#shop #checkout:hover,#shop #purchaseNow:hover,#garage #buildPanel #apply:hover{background:#57efd6;color:var(--ink)}
+#shop #checkout:disabled{background:#ffffff1f;cursor:default;color:#d6dde2}
+#shop #checkout kbd,#shop #purchaseNow kbd,#garage #buildPanel #apply kbd{border-color:#0d524346}
+#storeCompare,#storeStatus{position:absolute;left:68.75vw;translate:-50% 0;top:6.1vh;background:var(--paper);color:var(--ink);font-size:.89em;padding:.57em 1.2em;border-left:3px solid var(--pool);white-space:nowrap}
+#purchase{position:absolute;inset:0;display:grid;place-content:center;background:#0415228c;backdrop-filter:blur(8px)}
+#purchase>div{background:var(--paper);color:var(--ink);padding:2.25em;width:28em;box-shadow:0 2em 4em #02121e22}
+#purchaseName{margin:1.38em 0 .9em;font-size:1.1em}
+#purchaseSum,#purchaseNext{border-top:1px solid var(--rule);padding:.82em 0;display:flex;justify-content:space-between;font-size:.94em}
+#purchaseNext b{color:#01756d}
+#purchase p{font-size:.89em;color:#415962;line-height:1.5;margin:1em 0 1.6em}
+.shopActions{display:flex;gap:.68em}
+#purchaseBack{background:#e5ebe8;flex:1}
+#shop #purchaseBack:hover{background:#d4e0dc;color:var(--ink)}
+#shop #purchaseBack kbd{border-color:var(--rule)}
+#rack{gap:0;margin-top:.4em}
+#rack>div{height:3.42em;background:transparent;border-left:0;border-bottom:1px solid var(--rule);grid-template-columns:28% 11% 50% 11%}
+#rack .chosen{background:#d5efea;box-shadow:inset .21em 0 #009283}
+#garage #rack button:first-child{letter-spacing:0;padding-left:1em}
+#garage #rack .chosen button:first-child{color:#03675e}
+#garage i{transform:none;border:1px solid #46697829}
+#choices{flex-wrap:wrap;flex-shrink:1;max-height:12.35em;align-content:flex-start;margin:1.35em 0 .75em;gap:.35em;padding-right:.2em;color:var(--ink);min-height:2.4em}
+#choices.palette{padding:.36em;gap:.77em}
+#choices button{background:#e4eae7;color:var(--ink);flex:1 0 28%;min-height:2.4em;white-space:nowrap}
+#choices.palette button{border-radius:50%;background:none}
+#choices i{width:2.03em;height:2.03em;border-radius:50%}
+#choices button.chosen i{outline:2px solid #0d7d75;outline-offset:.16em}
+#garage #buildPanel #choices button.chosen:not(:has(i)){background:var(--ink);color:white}
+#garageTip,#modStats{font-size:.86em;color:#395966}
+#modStats span{background:#c2d0cf}
+#modStats em{background:#098878}
+#modStats span:after{background:#132a3e}
+#garage #buildSlots{top:5.6vh;left:41.3vw;transform:none;background:#07162473;padding:.44em}
+#garage #buildSlots span{margin:0 .8em}
+#garage #studioTitle{right:3.8vw;top:5.4vh;font-size:.81em}
+#pilotNo{font-size:3em;font-style:normal}
+#garage #buildPanel #cancel{background:#e0e7e4}
+#garage #buildPanel #cancel:hover{background:#d7e3df}
+#gFooter{bottom:3.8vh;left:3.65vw;right:3.8vw;font-size:.82em;gap:1em;white-space:nowrap}
+#gFooter span:first-child{color:#49636e}
+#gFooter span:first-child kbd{border-color:var(--rule)}
+#garage #restore{margin-left:auto;color:#e7f6f9}
+#garage #rideClass{color:#7cf1df}
+#garage #restore:hover{color:#7cf1df}
+#gFooter .drag{margin-left:3.4vw}
+#garage button:focus-visible{outline:2px solid #139586}

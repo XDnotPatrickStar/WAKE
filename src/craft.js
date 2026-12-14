@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {styleOptions, cleanStyle} from './styleKit.js';
+import {parts,cleanTune} from './tuning.js';
 
 // All liveries share a single small decal sheet. Plain surfaces sample its
 // unprinted margin, so the vehicle, rider and type can be drawn in one call.
@@ -21,6 +22,90 @@ const word = [380, 18, 610, 122], plate = [380, 166, 610, 154];
 const emblem = [380, 340, 302, 142], dash = [714, 344, 276, 138];
 const weave = [380, 504, 610, 218];
 const slash = [380, 742, 610, 112], checks = [380, 878, 610, 112];
+// Secondary half of the shared atlas is devoted to ten original vinyl wraps.
+const wraps = Array.from({length:10},(_,i)=>[1040,9+101*i,990,84]);
+function printVinyl(c) {
+  for(const [i,[x,y,w,h]] of wraps.entries()){
+    c.save();c.translate(x,y);c.scale(w/1000,h/100);
+    c.beginPath();c.rect(-6,-6,1012,112);c.clip();
+    const fill=(color,path)=>{c.fillStyle=color;c.fill(new Path2D(path))};
+    const box=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+    const line=(color,width,path)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(path))};
+    box('#101928',-6,-6,1012,112);
+    if(i===0){
+      for(let k=-40;k<1150;k+=82)fill('#f2fbfa','M'+k+' -8h40l-78 116h-40Z');
+      box('#f2fbfa',0,88,1000,6);
+    }
+    if(i===1){
+      box('#233b60',-6,-6,1012,112);
+      ['#fff6ce','#ffb689','#ff7a75','#d74357'].forEach((color,k)=>box(color,-6,22+k*16,1012,12));
+    }
+    if(i===2){
+      for(let k=0;k<3;k++){
+        for(let j=-200;j<1100;j+=164) {
+          const a=j-30*k;
+          fill(['#cbffff','#14b9b1','#0e5975'][k],'M'+a+' '+(30+k*28)+'q72 27 122 -13l-18 24 62 -26v100h-166Z');
+        }
+      }
+    }
+    if(i===3){
+      c.transform(1,0,-.2,1,0,0);
+      for(let a=0;a<44;a++)for(let b=0;b<4;b++)if((a+b)%2===0){
+        const size=25*(1-.8*a/44);
+        box(b===3?'#ffc54e':'#ffffff',a*25,b*25,size,size);
+      }
+    }
+    if(i===4){
+      for(let k=0;k<10;k++){
+        c.save();c.translate(120*k,0);
+        line('#adbefe',10,'M0 50a48 41 0 1 1 0 .1M72 50a48 41 0 1 1 0 .1');
+        c.restore();
+      }
+      box('#f4f9ff',-6,45,1012,10);
+    }
+    if(i===5){
+      for(let k=-1;k<10;k++){
+        line('#e0ff54',8,'M'+(123*k)+' 51h51l9 -38 17 74 12 -36h38');
+        box('#91a2ae',123*k,5,4,15);box('#91a2ae',123*k+78,80,4,15);
+      }
+    }
+    if(i===6){
+      box('#ffd1a2',-6,-6,1012,112);
+      for(let k=0;k<3;k++)for(let j=-400;j<1200;j+=251)
+        fill(['#ff924f','#c2441d','#723629'][k],'M'+(j+40*k)+' '+(63+21*k)+'l106 -52 33 5 0 13 112 33v108h-251Z');
+    }
+    if(i===7){
+      box('#331455',-6,-6,1012,112);
+      for(let k=0;k<55;k++){
+        const height=26+52*Math.pow(Math.sin(k*17),4);
+        box('#080f2b',19*k,86-height,19,height);
+        box(k%2?'#8798ff':'#f898ff',19*k,86-height,11,5);
+        box('#f999fd',19*k,86-height,4,height*.72);
+      }
+      box('#aa8bff',0,84,1000,6);box('#71fff8',0,94,1000,4);
+    }
+    if(i===8){
+      box('#0a403e',-6,-6,1012,112);
+      for(let k=0;k<34;k++){
+        c.save();c.translate(33*k,50);
+        c.rotate(k%2?-.4:.4);
+        fill(k%2?'#82d884':'#08a786','M0 -55Q44 0 0 59Q-28 12 0 -55');
+        line('#c1f4b0',2,'M0 -54V52');
+        c.restore();
+      }
+    }
+    if(i===9){
+      for(let k=0;k<28;k++){
+        c.save();c.translate(39*k,50);
+        fill(k%2?'#ffc045':'#ffde91','M0 0Q3 -39 45 -43Q34 -5 0 0M0 0Q3 39 45 43Q34 5 0 0');
+        c.restore();
+      }
+      box('#e7aa33',-6,48,1012,4);
+      for(let k=0;k<90;k+=2)box('#fff',k*12,92,12,8);
+    }
+    c.restore();
+  }
+}
 const badge = i => [20, 14 + 126 * i, 332, 110];
 // Match the front-end vector logotype on the machine, race kit and gantry.
 export function stampLogo(c,x,y,w,h,color='#fff',accent='#dbff28') {
@@ -35,10 +120,11 @@ export function stampLogo(c,x,y,w,h,color='#fff',accent='#dbff28') {
 }
 function makePaint() {
   const atlas = document.createElement('canvas');
-  atlas.width = atlas.height = 1024;
+  atlas.width=2048;atlas.height=1024;
   const c = atlas.getContext('2d');
   c.fillStyle = '#fff';
-  c.fillRect(0, 0, 1024, 1024);
+  c.fillRect(0, 0, 2048, 1024);
+  printVinyl(c);
   const ink = '#111823';
   function text(label, x, y, h, width, color) {
     c.save();
@@ -183,7 +269,9 @@ export function createCraft(index = 0) {
   const logoTint = swatch('vinyl','logo',white);
   const decals = [];
   const kits = styleOptions.kit.map(()=>[]);
-  const helmets = styleOptions.helmet.map(()=>[]);
+  const helmets=styleOptions.helmet.map(()=>[]),suits=styleOptions.suit.map(()=>[]);
+  const fins=parts.fins.map(()=>[]),pumps=parts.pump.map(()=>[]),nozzles=parts.nozzle.map(()=>[]);
+  const variants={kit:kits,helmet:helmets,suit:suits,fins,pump:pumps,nozzle:nozzles};
   const number = badge(index);
   const group = new THREE.Group();
   group.name = 'WAKE ' + numbers[index];
@@ -212,8 +300,8 @@ export function createCraft(index = 0) {
       colors.push(c.r,c.g,c.b);
     }
     surfaces.push(finish[0],finish[1],finish[2]||0);
-    if (tile) uvs.push((tile[0]+tile[2]*u)/1024, 1-(tile[1]+tile[3]*(1-v))/1024);
-    else uvs.push(.008,.992);
+    if (tile) uvs.push((tile[0]+tile[2]*u)/2048, 1-(tile[1]+tile[3]*(1-v))/1024);
+    else uvs.push(.004,.992);
   }
   function grid(rows, color, finish=lacquer, tile=null, wrap=false, flip=false) {
     const begin = vertices.length / 3, n = rows[0].length;
@@ -463,6 +551,146 @@ export function createCraft(index = 0) {
     for(let i=0;i<blade.length-1;i++)grid(blade.slice(i,i+2).map(([z,y])=>[[-.555,y,z],[.555,y,z]]),i===1?red:carbon);
     grid([[[-.216,.609,1.598],[.216,.609,1.598]],[[-.216,.567,1.447],[.216,.567,1.447]]],white,lacquer,word);
     rod([-.464,.594,1.666],[.464,.594,1.666],.012,0xff2037,lamp);
+    // Accessory meshes share the main skeleton and material. Only mounted
+    // index groups are copied into the draw range on a change of equipment.
+    drawing=kits[4];
+    for(const s of [-1,1])for(const layer of [0,1]){
+      const arc=range(7,i=>{
+        const t=i/6,z=-1.42+.62*t,y=.384-.066*t+.091*Math.sin(PI*t)+layer*.095;
+        const x=.388+.185*t;
+        return [[x*s,y,z],[(x+.15*Math.sin(PI*t)+.035)*s,y+.066,z+.109]];
+      });
+      grid(arc,layer?carbon:shade,lacquer,weave);
+      pipe(arc.map(row=>row[1]),.012,layer?flash:red,running);
+    }
+    drawing=kits[5];
+    for(const s of [-1,1]){
+      pipe([[.44*s,.25,1.09],[.48*s,.42,1.31],[.39*s,.39,1.627],[0,.39,1.65]],.021,carbon,rubber);
+      rod([.34*s,.237,1.256],[.36*s,.41,1.483],.024,steel,metal);
+    }
+    for(let j=0;j<32;j++){
+      const buoy=k=>[Math.sin(tau*k/32)*.269,.45-.104*Math.cos(tau*k/32),1.368+.21*Math.cos(tau*k/32)];
+      rod(buoy(j),buoy(j+1),.067,j%8<2?white:0xff5827,rubber,12);
+    }
+    drawing=kits[6];
+    for(const s of [-1,1]){
+      const pontoon=z=>[s*.627,.23,z];
+      rod(pontoon(-.72),pontoon(1.116),.099,shade,rubber,16);
+      rod(pontoon(-.854),pontoon(-.719),.018,black,rubber,16,.099);
+      rod(pontoon(1.115),pontoon(1.34),.099,black,rubber,16,.012);
+      for(const z of [-.59,.03,.75,1.03]){
+        rod(pontoon(z),pontoon(z+.08),.105,red,lacquer,16);
+        rod([s*.49,.26,z],[s*.646,.27,z],.039,black,rubber);
+      }
+      rod([s*.695,.268,-.697],[s*.695,.268,1.126],.012,flash,running);
+      grid([[[s*.463,.315,.76],[s*.622,.322,.76]],[[s*.435,.269,1.277],[s*.627,.32,1.216]]],graphite,rubber,weave);
+    }
+    drawing=kits[7];
+    for(const s of [-1,1]){
+      for(const z of [1.25,1.49]){
+        pipe([[s*.39,.22,z],[s*.41,.57,z+.05],[s*.33,.68,z+.079],[0,.68,z+.079]],.021,graphite,metal);
+        rod([s*.408,.368,z+.023],[s*.41,.53,z+.05],.026,red);
+      }
+      rod([s*.396,.45,1.278],[s*.396,.31,1.51],.015,steel,metal);
+      for(let j=0;j<2;j++){
+        const x=s*(.089+j*.155);
+        rod([x,.667,1.442],[x,.743,1.442],.026,steel,metal);
+        rod([x,.759,1.515],[x,.759,1.354],.074,black,rubber,12);
+        rod([x,.759,1.353],[x,.759,1.342],.06,0xfff2cf,lamp,12);
+        rod([x,.759,1.516],[x,.759,1.524],.044,flash,lacquer,12);
+      }
+      grid([[[s*.41,.30,1.23],[s*.34,.30,1.23]],[[s*.484,.28,1.47],[s*.26,.28,1.47]]],carbon,rubber,weave);
+    }
+    drawing=kits[8];
+    for(const s of [-1,1]){
+      const foil=[[[s*.18,.34,1.13],[s*.22,.23,1.428]],[[s*.376,.514,1.258],[s*.45,.498,1.643]],
+        [[s*.635,.59,1.485],[s*.717,.633,1.714]],[[s*.689,.723,1.643],[s*.74,.751,1.738]]];
+      grid(foil,carbon,lacquer,weave);
+      for(let i=0;i<2;i++)pipe(foil.map(row=>row[i]),.015,i?flash:red,running);
+      rod([s*.439,.288,1.36],[s*.527,.55,1.523],.023,steel,metal);
+      rod(foil[3][0],foil[3][1],.016,steel,metal);
+    }
+    drawing=kits[9];
+    rings([[.202,.439,.168,1.425],[.385,.502,.192,1.425],[.487,.467,.173,1.425],[.488,0,0,1.425]],red,lacquer,28,.41);
+    rings([[.317,.49,.197,1.425],[.345,.51,.207,1.425]],black,rubber,28,.41);
+    for(const s of [-1,1]){
+      panel(s,[[1.157,.393],[1.38,.526],[1.64,.563],[1.539,.292],[1.348,.25],[1.159,.283]],.452,.039);
+      for(let i=0;i<5;i++){
+        const a=.094*s+i*.066*s;
+        rod([a,.494,1.284],[a,.494,1.546],.021,carbon,lacquer);
+      }
+      rod([s*.421,.37,1.622],[0,.37,1.629],.016,0xff2f4c,lamp);
+    }
+    drawing=kits[10];
+    for(const s of [-1,1]){
+      for(const dx of [-.107,.107]){
+        const brace=[[s*.323,.274,1.358+dx],[s*.43,.479,1.38+dx],[s*.54,.568,1.421+dx],[s*.643,.764,1.453+dx]];
+        pipe(brace,.021,graphite,metal);
+        rod(brace[2],brace[3],.023,red);
+      }
+      for(const h of [0,.185]){
+        grid([[1.275,1.566],[1.308,1.571]].map(([z,q],i)=>[[i*s*.599,.578+h,z],[i*s*.636,.623+h,q]]),h?red:carbon);
+        rod([s*.636,.623+h,1.571],[0,.623+h,1.566],.016,h?flash:0xccfdfa,lamp);
+      }
+      for(const h of [0,.096,.182]){
+        rod([s*.599,.578+h,1.308],[s*.636,.623+h,1.571],.013,steel,metal);
+      }
+    }
+    drawing=kits[11];
+    const arch=range(29,i=>{
+      const t=PI*(i/28-.5),x=.664*Math.sin(t),y=.428+.388*Math.cos(t);
+      const z=1.22+.223*Math.cos(t);
+      return [[x,y,z],[x,y+.032,z+.205]];
+    });
+    grid(arch,0xe6b356,[.18,.69]);pipe(arch.map(pair=>pair[1]),.013,0xffec9a,lamp);
+    pipe(arch.map(pair=>pair[0]),.021,black,metal);
+    for(const s of [-1,1]){
+      rod([s*.39,.29,1.279],[s*.657,.441,1.324],.03,graphite,metal);
+      rod([s*.274,.327,1.394],[s*.58,.63,1.444],.019,0xe8c17e,metal);
+      rod([s*.574,.615,1.46],[0,.64,1.608],.022,0xffd282,metal);
+    }
+    for(let i=3;i<6;i++){
+      const accent=[0,0,0,0x76cbfe,0xe8ecf3,0xe7a659][i];
+      drawing=fins[i];
+      for(const s of [-1,1]){
+        // Sponson depth and rake follow the handling profile. Bevelled
+        // carbon inserts attach to the rail through a pair of flush bolts.
+        const depth=[0,0,0,-.128,-.059,-.182][i];
+        const tail=[0,0,0,1.47,1.55,1.42][i];
+        const blade=[[[s*.59,.059,.778],[s*.598,.128,.778]],
+                     [[s*.608,depth,1.235],[s*.618,.112,1.142]],
+                     [[s*.605,depth,tail],[s*.622,.102,1.537]]];
+        grid(blade,accent,metal);
+        const inside=blade.map(row=>row.map(([x,y,z])=>[x-s*.037,y,z]));
+        grid(inside,graphite,lacquer);
+        for(let n=0;n<2;n++)grid(blade.map((pair,k)=>[pair[n],inside[k][n]]),carbon,lacquer);
+        grid([blade[2],inside[2]],graphite,metal);
+        grid([[[s*.611,.086,.882],[s*.61,.103,.884]],
+              [[s*.627,depth*.68,1.26],[s*.628,.093,1.155]],
+              [[s*.627,depth*.68,tail-.064],[s*.628,.083,1.467]]],graphite,lacquer,weave);
+        for(let n=0;n<i-2;n++){
+          const z=1.213+n*.053;
+          rod([s*.63,.049,z],[s*.63,depth*.405,z+.034],.008,accent,metal,6);
+        }
+        rod([s*.586,.123,.769],[s*.623,.104,1.535],.015,carbon,metal);
+        for(const z of [1.133,1.443])rod([s*.612,.065,z],[s*.637,.065,z],.013,steel,metal,6);
+      }
+      drawing=pumps[i];
+      const cover=[0,0,0,0x6ed4e7,0xc7d2ec,0xffc583][i];
+      for(const s of [-1,1]){
+        const x=s*.317;
+        rod([x,.023,1.659],[x,.023,1.716],.08,cover,metal,16);
+        rod([x,.023,1.712],[x,.023,1.722],.061,black,rubber,16);
+        for(let k=0;k<i+1;k++){
+          const a=tau*k/(i+1);
+          grid([[.007,a],[.038,a+.25],[.058,a+.54]].map(([r,t])=>
+            [t,t+.62].map((ang,n)=>[x+r*Math.sin(ang),.023+r*Math.cos(ang),1.724+.011*n])
+          ),steel,metal);
+        }
+        rod([x,.023,1.715],[x,.023,1.745],.019,graphite,metal,10,.011);
+        rod([x,.023,1.744],[x,.023,1.749],.012,cover,metal,6);
+      }
+    }
     drawing=faces;
   }
   const nozzle = bone('Nozzle');
@@ -470,6 +698,18 @@ export function createCraft(index = 0) {
   rod([0,0,.119],[0,0,.132],.099,steel,metal,14);
   rod([0,0,.132],[0,0,.134],.081,jet,rubber,14);
   rod([0,0,.135],[0,0,.144],.024,graphite,metal,10,.012);
+  if(editable){
+    for(let i=3;i<6;i++){
+      drawing=nozzles[i];
+      const cover=[0,0,0,0x67e4c7,0xff745a,0x82b9fa][i];
+      const z=.164+(i-3)*.027;
+      rod([0,0,.057],[0,0,z],.109,cover,metal,18,.102);
+      rod([0,0,z],[0,0,z+.014],.103,steel,metal,18);
+      rod([0,0,z+.014],[0,0,z+.016],.085,jet,rubber,18);
+      for(let k=0;k<i-1;k++)rod([0,0,.08+k*.026],[0,0,.092+k*.026],.114,carbon,rubber,18);
+    }
+    drawing=faces;
+  }
   const controls = bone('Helm');
   rod([0,-.183,-.14],[0,0,0],.099,carbon,rubber,10,.064);
   rod([-.09,.004,0],[.09,.004,0],.07,black,rubber,10);
@@ -586,6 +826,50 @@ export function createCraft(index = 0) {
       rod([s*.17,.001,.006],[s*.172,.001,.006],.023,crest,metal,12);
       pipe([[s*.168,.016,.006],[s*.146,.022,.086],[s*.105,.024,.143],[0,.024,.177]],.005,glint);
     }
+    for(let id=6;id<helmets.length;id++){
+      drawing=helmets[id];
+      for(const s of [-1,1]){
+        if([6,9,13,15].includes(id)){
+          const disc=id===6?.046:.038;
+          rod([s*.156,.001,.006],[s*.168,.001,.006],disc,glint,[.22,.44,.71],18);
+          rod([s*.168,.001,.006],[s*.171,.001,.006],disc*.7,crest,metal,16);
+          rod([s*.171,.001,.006],[s*.174,.001,.006],disc*.35,rim,metal,16);
+        }
+        if([7,10,14].includes(id)){
+          const reach=id===7?.226:id===10?.271:.248;
+          const peak=[[[0,.098,-.143],[s*.135,.076,-.093]],[[0,.111,-.202],[s*.151,.089,-.173]],
+                      [[0,.106,-reach],[s*.148,.078,-reach+.041]]];
+          grid(peak,shell);rod(peak[2][0],peak[2][1],.005,glint);
+          for(let i=0;i<id%3+1;i++){
+            const x=s*(.024+i*.024);
+            rod([x,.116-i*.004,-.147],[x,.112-i*.004,-reach+.037],.006,crest);
+          }
+        }
+        if(id===8||id===12){
+          pipe([[s*.153,.008,.004],[s*.127,-.067,-.121],[s*.071,-.113,-.176],[0,-.126,-.221]],.013,crest);
+          rod([s*.127,-.066,-.121],[s*.075,-.109,-.18],.014,glint);
+        }
+        if(id===9||id===13){
+          grid([[[0,.102,.14],[s*.115,.086,.098]],[[0,.121,.203],[s*.132,.091,.151]],
+                [[0,.067,.172],[s*.104,.053,.126]]],shell);
+          pipe([[s*.133,.09,.152],[0,.122,.205]],.005,glint,[.23,.19,1.28]);
+        }
+        if(id===11||id===14){
+          const x=s*(id===11?.015:.047);
+          const ridge=[[[x,.118,-.103],[x+.031*s,.115,-.102]],[[x,.194,-.018],[x+.026*s,.178,-.018]],
+                 [[x,.181,.084],[x+.032*s,.168,.084]],[[x,.085,.151],[x+.028*s,.078,.151]]];
+          grid(ridge,glint);
+          pipe(ridge.map(row=>row[0]),.008,crest);
+        }
+        if(id===12||id===15){
+          const wing=[[[s*.145,.029,.01],[s*.151,-.025,.004]],[[s*.162,.061,.091],[s*.137,.013,.131]],
+            [[s*.15,.138,.177],[s*.154,.091,.157]]];
+          grid(wing,rim,metal);
+          pipe(wing.map(row=>row[0]),.006,glint,[.14,.33,.88]);
+          pipe(wing.map(row=>row[1]),.006,crest,metal);
+        }
+      }
+    }
     drawing=faces;
   }
   const limbs = [];
@@ -620,12 +904,50 @@ export function createCraft(index = 0) {
       const a=out-.45+i*.32;
       rings([[.018,.106,.11],[.078,.101,.099]],i===2?seam:cuff,suit,3,1,null,a,a+.144);
     }
+    if(editable){
+      for(let id=6;id<suits.length;id++){
+        drawing=suits[id];
+        const style=id-6,n=(style%3)+1;
+        const accent=id===15||id===13?seam:cuff;
+        if(id>=10){
+          rings([[-.097,.016,.016],[-.079,.062,.065],[-.041,.098,.102],[.008,.117,.116],[.038,.111,.117]],
+            id%2?fabric:piping,suit,16);
+        }
+        if(id===11||id===14){
+          for(let k=0;k<3;k++){
+            const a=out-.72+k*.55;
+            rings([[-.041,.101,.106],[.008,.122,.124],[.038,.115,.124],[.099,.102,.102]],k===1?seam:cuff,suit,4,1,null,a,a+.265);
+          }
+        }else{
+          for(let k=0;k<n;k++){
+            const y=.04+.031*k;
+            rings([[y,.117-y*.14,.118-y*.14],[y+.019,.114-y*.14,.115-y*.14]],
+                   k%2?piping:accent,id===13?[.37,.27,1.3]:suit,16);
+          }
+        }
+        if(id===15)rings([[.09,.11,.11],[.146,.095,.095]],seam,metal,16);
+      }
+      drawing=faces;
+    }
     const fore = bone('Forearm ' + s);
     oval(0,.002,0,.061,.06,.061,black,suit);
     rings([[0,.057,.058],[.086,.067,.065],[.165,.056,.057],[.279,.038,.042]],black,suit,14);
     rings([[.094,.067,.066],[.13,.066,.066],[.229,.05,.048]],graphite,suit,14);
     rings([[.188,.058,.057],[.21,.056,.055]],fabric,suit,14);
     rings([[.223,.057,.055],[.27,.053,.052]],black,rubber,14);
+    if(editable){
+      for(let id=6;id<suits.length;id++){
+        drawing=suits[id];
+        const cuffStyle=id===13?[.34,.28,1.2]:suit;
+        rings([[.136,.068,.068],[.166,.063,.062],[.191,.061,.062]],
+              id%2?fabric:piping,cuffStyle,12);
+        for(let a=0;a<(id===15?3:id%2+1);a++){
+          const y=.184+a*.022;
+          rings([[y,.062,.061],[y+.011,.06,.061]],a%2?cuff:seam,cuffStyle,12);
+        }
+      }
+      drawing=faces;
+    }
     const hand = bone('Glove ' + s);
     oval(0,0,0,.058,.049,.065,black,rubber);
     oval(0,.025,.007,.053,.03,.058,fabric,rubber);
@@ -643,7 +965,7 @@ export function createCraft(index = 0) {
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
   const standardCount=faces.length;
-  for (const variant of [...kits,...helmets]) faces.push(...variant);
+  for(const group of Object.values(variants))for(const variant of group)faces.push(...variant);
   geo.setIndex(faces);
   geo.computeVertexNormals();
   // BufferGeometry now owns typed copies. Release the construction arrays.
@@ -659,11 +981,12 @@ export function createCraft(index = 0) {
   mesh.castShadow = mesh.receiveShadow = true;
   if (editable) {
     const indexBuffer=geo.index, colorBuffer=geo.attributes.color, uvBuffer=geo.attributes.uv;
-    for(const buffer of [indexBuffer,colorBuffer,uvBuffer])buffer.setUsage(THREE.DynamicDrawUsage);
+    const pos=geo.attributes.position,finish=geo.attributes.finish,original=finish.array.slice();
+    for(const buffer of [indexBuffer,colorBuffer,uvBuffer,finish])buffer.setUsage(THREE.DynamicDrawUsage);
     let last;
     const rgb = new THREE.Color();
     group.userData.customize = raw => {
-      const style=cleanStyle(raw);
+      const style={...cleanStyle(raw),...cleanTune(raw)};
       const {helmet,visor,suit,number,hull,decal,kit}=style;
       const label=String(number).padStart(2,'0');
       if (number!==last?.number) {
@@ -671,9 +994,10 @@ export function createCraft(index = 0) {
         group.name='WAKE '+label;
         mesh.name=group.name+' | RX-3';
       }
-      if (helmet!==last?.helmet || kit!==last?.kit) {
+      if (Object.keys(variants).some(key=>style[key]!==last?.[key])) {
         let end=standardCount;
-        for(const part of [kits[kit],helmets[helmet]]) {
+        for(const [key,choices] of Object.entries(variants)) {
+          const part=choices[style[key]];
           indexBuffer.array.set(part,end);
           end+=part.length;
         }
@@ -685,8 +1009,8 @@ export function createCraft(index = 0) {
         helmet:styleOptions.helmet[helmet], visor:styleOptions.visor[visor],
         suit:styleOptions.suit[suit], hull:basePaint,
         vinyl:{
-          rail:[basePaint.trim,basePaint.accent,white,basePaint.color][decal],
-          cowl:[basePaint.trim,black,basePaint.accent,basePaint.color][decal],
+          rail:[basePaint.trim,basePaint.accent,white,basePaint.color][decal]??white,
+          cowl:[basePaint.trim,black,basePaint.accent,basePaint.color][decal]??styleOptions.decal[decal].color,
           logo:decal===3?basePaint.color:white
         }
       };
@@ -695,16 +1019,33 @@ export function createCraft(index = 0) {
         if (color===slot.last)continue;
         slot.last=color;
         rgb.set(color);
-        for (const offset of slot.offsets)rgb.toArray(colorBuffer.array,offset);
+        const entry=scheme[slot.part];
+        const hullPaint=slot.part==='hull'&&slot.key==='color';
+        const tint=slot.part==='visor';
+        const end=(hullPaint||tint)&&entry.end?new THREE.Color(entry.end):null;
+        const tmp=new THREE.Color();
+        for (const offset of slot.offsets){
+          const i=offset/3;
+          if(end){
+            const ratio=THREE.MathUtils.clamp(hullPaint?(pos.getZ(i)+1.5)/2.87:(.06-pos.getY(i))/.13,0,1);
+            tmp.copy(rgb).lerp(end,ratio).toArray(colorBuffer.array,offset);
+          }else rgb.toArray(colorBuffer.array,offset);
+          if(hullPaint||tint){
+            const use=entry.id&&original[offset+1]<.6;
+            finish.array[offset]=use?(tint?.07:entry.roughness):original[offset];
+            finish.array[offset+1]=use?(tint?.58:entry.metalness):original[offset+1];
+          }
+        }
+        if(hullPaint||tint)finish.needsUpdate=true;
         colorBuffer.needsUpdate=true;
       }
       if (decal!==last?.decal) {
         for(const {start,tiles,width,height,flip,stations} of decals) {
-          const tile=tiles[decal];
+          const tile=decal<4?tiles[decal]:tiles[0]===emblem?emblem:tiles[0]===plate?word:wraps[decal-4];
           let offset=start;
           for(let i=0;i<height;i++)for(let j=0;j<width;j++){
             const u=tile===checks?stations[j]:flip?1-j/(width-1):j/(width-1), v=i/(height-1);
-            uvBuffer.array[offset++]=tile?(tile[0]+tile[2]*u)/1024:.008;
+            uvBuffer.array[offset++]=tile?(tile[0]+tile[2]*u)/2048:.004;
             uvBuffer.array[offset++]=tile?1-(tile[1]+tile[3]*(1-v))/1024:.992;
           }
         }

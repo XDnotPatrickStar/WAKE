@@ -14,7 +14,7 @@ export function createStudio(){
  key.shadow.mapSize.set(1024,1024)
  Object.assign(key.shadow.camera,{left:-2.9,right:2.9,bottom:-2.9,top:2.9,near:1,far:15})
  key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.003;key.shadow.bias=-.0003
- light(0x6aeaff,3.2,-4,2,-3)
+ light(0xacf8ff,2.8,-4,2,-3)
  light(0xffdba6,1.85,2,1,-4)
  room.add(new T.HemisphereLight(0xf2fbff,0x8daac7,1.53))
  const basic=color=>new T.MeshBasicMaterial({color})
@@ -25,7 +25,7 @@ export function createStudio(){
  const cv=document.createElement('canvas');cv.width=2048;cv.height=1024
  const c=cv.getContext('2d')
  const wash=c.createRadialGradient(1024,740,40,1024,740,1050)
- wash.addColorStop(0,'#478eac');wash.addColorStop(.38,'#194461');wash.addColorStop(1,'#04162a')
+ wash.addColorStop(0,'#85b1b7');wash.addColorStop(.38,'#41616b');wash.addColorStop(1,'#152b38')
  c.fillStyle=wash;c.fillRect(0,0,2048,1024)
  c.save();c.transform(1,0,-.25,1,0,0)
  for(let i=0;i<2450;i+=16){
@@ -54,22 +54,22 @@ export function createStudio(){
  const grid=new T.GridHelper(32,48,0x1c3847,0x1c3847);grid.position.y=-.495;room.add(grid)
  for(const s of [-1,1]){
   for(let i=0;i<3;i++){
-   const bar=add(new T.BoxGeometry(.04,5,.05),basic(i===0?0xbafcff:0x4089a5),s*(4.65+.25*i),1,-5.95)
+   const bar=add(new T.BoxGeometry(.04,5,.05),basic(i===0?0xbafcff:0x5f8d96),s*(4.65+.25*i),1,-5.95)
    bar.rotation.z=-.3
   }
  }
- const metal=new T.MeshStandardMaterial({color:0x293f52,roughness:.43,metalness:.16})
+ const metal=new T.MeshStandardMaterial({color:0x233942,roughness:.43,metalness:.16})
  add(new T.CylinderGeometry(2.29,2.42,.2,160),metal,0,-.4,0)
- const top=add(new T.CylinderGeometry(2.27,2.31,.075,160),new T.MeshStandardMaterial({color:0x365268,roughness:.53}),0,-.276,0)
+ const top=add(new T.CylinderGeometry(2.27,2.31,.075,160),new T.MeshStandardMaterial({color:0x3f555d,roughness:.53}),0,-.276,0)
  top.receiveShadow=true
  function ring(r,w,y,m,arc=Math.PI*2,a=0){
   const band=add(new T.RingGeometry(r,r+w,160,1,a,arc),m,0,y,0)
   band.rotation.x=-Math.PI/2
  }
- const trim=basic(0xaff6ff)
+ const trim=basic(0x9dede0)
  ring(2.215,.016,-.234,trim)
  ring(1.94,.009,-.234,basic(0x7493a5))
- for(let k=0;k<3;k++)ring(2.15,.044,-.233,basic(0xdbff3d),.42,Math.PI*2/3*k+.27)
+ for(let k=0;k<3;k++)ring(2.15,.044,-.233,basic(0x0bdbc0),.42,Math.PI*2/3*k+.27)
  // Soft contact patch below the hull.
  const shadow=add(new T.PlaneGeometry(1.9,4.3),new T.ShaderMaterial({
   vertexShader:'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -78,12 +78,12 @@ export function createStudio(){
  shadow.rotation.x=-Math.PI/2
  const cradle=new T.Group();room.add(cradle);cradle.add(shadow)
  const focus={
-  helmet:[-2.38,1.31,2.10,.18],visor:[-2.86,1.35,1.85,.09],
+  helmet:[-2.38,1.31,2.05,.18],visor:[-2.86,1.35,1.78,.09],
   suit:[-1.52,1.02,3.18,.16],number:[-.35,1.09,2.76,.16],
-  kit:[-.95,.59,6.47,.28],decal:[-1.61,.57,6.55,.17],
-  fins:[-.80,.55,6.47,.17],nozzle:[-.49,.42,5.93,.13]
+  bow:[-2.35,.54,6.4,.30],kit:[-.95,.54,6.8,.23],decal:[-1.61,.57,6.55,.17],
+  fins:[-1.19,.045,5.55,.13],pump:[-.10,.055,3.82,.06],nozzle:[-.22,.055,3.45,.055]
  }
- const hero=[-2.16,.60,6.55,.245]
+ const hero=[-2.16,.55,6.72,.235]
  let [yaw,height,range,elev]=hero,target=hero.slice()
  return {
   show(model){
@@ -95,14 +95,14 @@ export function createStudio(){
    target[0]+=dx
    target[3]=T.MathUtils.clamp(target[3]+dy,.035,.79)
   },
-  zoom(delta){target[2]=T.MathUtils.clamp(target[2]*Math.exp(delta),1.42,8.4)},
+  zoom(delta){target[2]=T.MathUtils.clamp(target[2]*Math.exp(delta),target[1]<.8?2.35:1.42,8.4)},
   render(renderer,model,dt,t){
    const ease=1-Math.exp(-dt*11)
    yaw+=Math.atan2(Math.sin(target[0]-yaw),Math.cos(target[0]-yaw))*ease
    height+=(target[1]-height)*ease;range+=(target[2]-range)*ease;elev+=(target[3]-elev)*ease
    cradle.rotation.y=yaw;model.userData.pose(0,0,0,0,t)
    const r=range*Math.max(1,1.73*innerHeight/innerWidth)
-   camera.setViewOffset(innerWidth,innerHeight,-.177*innerWidth,0,innerWidth,innerHeight)
+   camera.setViewOffset(innerWidth,innerHeight,-.1875*innerWidth,.06*innerHeight,innerWidth,innerHeight)
    camera.position.set(0,height+r*Math.sin(elev),r*Math.cos(elev))
    camera.lookAt(0,height,0)
    renderer.info.reset();renderer.shadowMap.needsUpdate=true;renderer.render(room,camera)

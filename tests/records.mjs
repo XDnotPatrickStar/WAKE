@@ -11,7 +11,7 @@ try{
  const url=pathToFileURL(resolve('dist/WAKE.html')).href
  await page.goto(url)
  await page.waitForSelector('#menu')
- assert.equal(await page.textContent('#routeName b'),'风暴雨林')
+ assert.equal(await page.textContent('#routeName b'),'白湾竞技场')
  await page.evaluate(()=>{
   localStorage.setItem('wake.best',JSON.stringify({time:52.45,race:2}))
   localStorage.setItem('wake.jet.best',JSON.stringify({time:36.79,race:3}))
@@ -41,13 +41,13 @@ try{
   if(r.phase!=='done')throw Error(mode+' failed')
   wake.home()
  },mode)
- for(let i=1;i<=5;i++){
+ for(let i=1;i<=6;i++){
   if(i>1){await page.keyboard.press('ArrowRight');await page.waitForFunction(id=>wake.report().mapId===id&&!wake.report().changing,i)}
   for(let j=0;j<2;j++){
    await run('time')
    await run('trap')
    await run('battle')
-   const key='wake.map'+i+'.jet.'+(j?'rev.':'')
+   const key='wake.gp.map'+i+'.jet.'+(j?'rev.':'')
    const result=await page.evaluate(key=>[key+'best',key+'ghost',key.replace('.jet.','.battle.jet.')+'best'].map(k=>JSON.parse(localStorage.getItem(k))),key)
    assert.ok(result[0].trap>0&&result[0].time>0&&result[1].length>100&&result[2].race>=1)
    await page.keyboard.press('v')

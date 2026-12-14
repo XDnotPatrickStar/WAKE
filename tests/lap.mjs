@@ -29,7 +29,8 @@ try{
  if(process.argv.includes('reverse')){setReverse(true);await page.keyboard.press('v')}
  if(process.argv.includes('sunset'))await page.keyboard.press('t')
  const trap=process.argv.includes('trap')
- if(!battle)await page.keyboard.press('ArrowDown')
+ if(battle&&map===6&&!storm)await page.keyboard.press('ArrowUp')
+ if(!battle&&map!==6)await page.keyboard.press('ArrowDown')
  if(time||trap)await page.keyboard.press('ArrowDown')
  if(trap)await page.keyboard.press('ArrowDown')
  await page.keyboard.press('Enter')

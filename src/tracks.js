@@ -37,8 +37,28 @@ export const maps=[
  [194,-345,14],[300,-371,14],[408,-351,13],[443,-254,14],[365,-174,14],
  [320,-79,13],[368,23,14],[477,46,14],[512,164,15],[417,231,14],
  [335,172,14],[215,159,14],[125,303,15],[0,268,15]
+ ]},
+ {name:'白湾竞技场',en:'WHITE BAY ARENA',tip:'看台直道、观景廊桥与双海湾弯道',nodes:[
+ [0,158,18],[0,48,15],[0,-70,15],[0,-191,16],[34,-293,17],[128,-347,15],
+ [224,-313,15],[255,-217,14],[185,-144,14],[169,-50,14],[252,-8,14],[344,-78,14],
+ [413,-169,15],[512,-195,15],[603,-143,15],[610,-39,15],[527,25,14],[416,40,14],
+ [353,133,14],[395,228,14],[332,316,14],[209,287,14],[90,315,15],[0,258,17]
  ]}
 ]
+
+// White Bay occupies a group of reclaimed islands. The two solid quays
+// enclose 449 m of clear water; the depth samples live inside their bounds.
+const arena=[
+ [125,-234,60,4],[251,131,59,4],[497,-84,55,4],[332,-257,44,4],
+ [493,185,54,4],[123,406,49,4],[-76,351,57,4],[-90,-313,55,4],
+ [634,112,64,4],[576,-324,48,4],[303,-435,56,4],[446,405,42,4],
+ [-227,-185,75,4],[-227,136,102,4]
+]
+const quays=[[-66,12,0,400,60],[64,14,0,370,56],[32,122,0,83,8]]
+for(const [x,z,angle,length,width] of quays.slice(0,2)){
+ const count=Math.floor(length/34)
+ for(let i=0;i<count;i++)arena.push([x,z+length*((i+.5)/count-.5),width*.48,0])
+}
 
 const jungle=[
  [23,-108,62,7],[-85,-68,86,48],[-73,76,43,25],[83,76,53,28],[186,49,66,63],
@@ -136,7 +156,7 @@ const marina=[
 ]
 export function geography(id){
  return {
-  islands:[coral,port,caldera,cityLots,spires,jungle][id].map(([x,z,r,h],i)=>({x,z,r,h,seed:431+i*87+id*1049})),
-  docks:id>=4?[]:id===3?cityWalls.slice():marina[id].map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
+  islands:[coral,port,caldera,cityLots,spires,jungle,arena][id].map(([x,z,r,h],i)=>({x,z,r,h,seed:431+i*87+id*1049})),
+  docks:id===4||id===5?[]:id===3?cityWalls.slice():(id===6?quays:marina[id]).map(([x,z,angle,length,width])=>({x,z,angle,length,width}))
  }
 }

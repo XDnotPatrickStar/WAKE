@@ -4,20 +4,30 @@
 <body>
 <canvas id="world"></canvas>
 <div id="menu" hidden>
- <div id="brand"><svg viewBox="0 0 84 36"><path fill="currentColor" d="M0 1h15l7 23L38 1h14l6 22L72 1h12L62 35H48l-6-20-14 20H11z"/></svg><b>群岛巡回赛</b><span></span>ISLAND SERIES</div>
- <div id="actions">
+ <header id="gpHead">
+  <div id="insignia"><svg viewBox="0 0 84 36"><path fill="currentColor" d="M0 1h15l7 23L38 1h14l6 22L72 1h12L62 35H48l-6-20-14 20H11z"/></svg></div>
+  <nav id="gpNav">
+   <button id="eventsKey" title="赛事中心 J">赛事中心</button>
+   <button id="quickKey" class="active" title="快速比赛 Tab">快速比赛</button>
+   <button id="freeKey">自由驾驶</button>
+   <button id="garageKey" title="车库 U"><strong></strong><b>车库</b><small></small></button>
+   <button id="shopKey" title="商店 K">商店</button>
+   <button id="profileKey" title="车手档案 P">车手档案</button>
+  </nav>
+  <button id="account" title="查看车手档案"></button>
+  <div id="actions">
  <button id="sound" title="声音 M"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="M3 2l18 20"/></svg></button>
  <button id="options" title="设置 O"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button>
  <button id="fullscreen" title="全屏 F"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
  </div>
- <button id="garageKey" title="车库 · 人物外观、艇身与性能改装 U"><strong></strong><b>改装车库</b><small></small><kbd>U</kbd></button>
+ </header>
  <main>
  <div class="logo" aria-label="WAKE / 破浪">
  <svg viewBox="0 0 550 108" fill="currentColor">
  <path fill-rule="evenodd" d="M0 4h34l1 64 33-64h30l1 64 33-64h36l-59 100H73l-1-53-27 53H8z M183 4h49l7 100h-34l-.3-18h-45l-11 18h-36zm20 21-28 37h29z M272 4h34l-11 40 54-40h46l-72 50 43 50h-45l-32-41-11 41h-34z M403 4h112l-7 24h-78l-4 14h71l-7 23h-71l-4 15h79l-7 24H374z"/>
  <path fill="var(--acid)" d="M530 4h19l-29 100h-19z"/>
  </svg>
- <div><strong>破 浪</strong><small>JET SKI RACING</small></div></div>
+ <div><strong>破 浪</strong><small>巅峰赛场　/　GRAND PRIX</small></div></div>
  <nav id="modes" hidden>
  <button data-mode="storm"><svg viewBox="0 0 32 32"><path d="M9 21a7 7 0 0 1 0-14 9 9 0 0 1 17 4 5 5 0 0 1-1 10M9 25l-2 5m19-5-2 5"/><path fill="currentColor" stroke="none" d="M16 11h7l-6 8h5l-11 13 3-10H9Z"/></svg><b>风暴淘汰赛</b><small>STORM</small></button>
  <button data-mode="battle"><svg viewBox="0 0 32 32"><path d="M7 8L2 16l9 11m14-3 5-8-8-11"/><path fill="currentColor" stroke="none" d="M16 1h8l-7 12h8L9 32l4-14H6Z"/></svg><b>道具竞速</b><small>RUSH</small></button>
@@ -35,7 +45,7 @@
  </main>
  <aside id="setup" hidden>
  <div><div class="kicker">RACE SETTINGS</div><h2>赛事设置</h2>
- <div id="courseOptions"><button id="series" title="单场或六站杯赛 X"><kbd>X</kbd><b></b></button><button id="level" title="切换 AI 难度 I"><kbd>I</kbd><b></b></button><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.9 13.4A7.8 7.8 0 1 1 6.6 3.1a7.9 7.9 0 0 0 10.3 10.3Z"/><path d="M14 2v5m-2.5-2.5h5"/></svg><b></b></button><button id="weather" title="切换天气 Y"><kbd>Y</kbd><b></b></button></div>
+ <div id="courseOptions"><button id="series" title="单场或七站杯赛 X"><kbd>X</kbd><b></b></button><button id="level" title="切换 AI 难度 I"><kbd>I</kbd><b></b></button><button id="direction" title="切换方向 V"><kbd>V</kbd><b></b></button><button id="sunset" title="切换时段 T"><kbd>T</kbd><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.9 13.4A7.8 7.8 0 1 1 6.6 3.1a7.9 7.9 0 0 0 10.3 10.3Z"/><path d="M14 2v5m-2.5-2.5h5"/></svg><b></b></button><button id="weather" title="切换天气 Y"><kbd>Y</kbd><b></b></button></div>
  <div id="setupTip"></div><button id="closeSetup">完成　<kbd>ESC</kbd></button></div>
  </aside>
  <aside id="routeSelect">
@@ -46,7 +56,7 @@
   </button>
   <button class="side" id="nextMap" aria-label="下一张地图"><svg viewBox="0 0 20 32"><path d="M4 3l12 13L4 29"/></svg></button>
  </aside>
- <footer><div><kbd>↑</kbd><kbd>↓</kbd> 模式　 <kbd>←</kbd><kbd>→</kbd> 赛道　 <kbd>R</kbd> 赛事设置　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
+ <footer><div><kbd>J</kbd> 赛事中心　 <kbd>G</kbd> 赛道　 <kbd>K</kbd> 商店　 <kbd>H</kbd> 驾驶指南</div><span id="menuBest"></span></footer>
 </div>
 <div id="garage" hidden>
  <div id="turntable"></div>
@@ -91,6 +101,7 @@
  <div id="hints"></div>
 </div>
 <div id="modal" hidden><section><div id="eyebrow"></div><h1></h1><div id="content"></div><div id="buttons"></div></section></div>
+<div id="club" hidden></div>
 <div id="fps" hidden></div>
 <div id="loading"><strong>WAKE <em>/</em> 破浪</strong><div>正在准备赛道</div></div>
 <script>window.onerror=(m,u,l,c,e)=>{document.querySelector('#loading').hidden=false;document.querySelector('#loading div').textContent='启动异常　'+m;console.error(e)}</script>

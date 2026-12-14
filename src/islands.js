@@ -1,6 +1,7 @@
 // Reefs, volcanic islands and the marina. All geometry is built once, in metres.
 import * as THREE from 'three'
 import {mapId} from './sim.js'
+import {buildWhiteBay} from './whitebay.js'
 import {buildCity} from './city.js'
 import {buildRainforest} from './rainforest.js'
 import {buildPeaks} from './peaks.js'
@@ -178,6 +179,9 @@ function materials() {
     `)
   }
   const solid=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})
+  return {land,solid,...plantMaterials()}
+}
+function plantMaterials() {
   // One bowed, pinnate leaf texture wrapped over the 3D midrib.
   const leaf=canvasMap('palm',256,768,(ctx,r)=>{
     ctx.fillStyle='#e7edba'
@@ -218,7 +222,7 @@ function materials() {
     }
   })
   const canopy=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,map:bush,alphaTest:.43})
-  return {land,solid,frond,canopy}
+  return {frond,canopy}
 }
 
 function terrain(batch,o,rnd,remote,volcano) {
@@ -908,6 +912,7 @@ function populate(scene,o,index,mats) {
 }
 
 export function buildIslands(scene, islands, docks=[]) {
+  if(mapId===6)return buildWhiteBay(scene,islands,docks,{Batch,frame,rng,tint,mix,canvasMap,palm,shrub,plantMaterials})
   if(mapId===5)return buildRainforest(scene,islands,{Batch,frame,rng,tint,mix,noise,materials,shrub,palm,rock,canvasMap})
   if(mapId===4)return buildPeaks(scene,islands,{Batch,frame,rng,tint,mix,granite})
   if(mapId===3)return buildCity(scene,islands,docks,{Batch,frame,rng,tint,mix,canvasMap})

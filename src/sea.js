@@ -186,26 +186,27 @@ function makeWake(){
  const geom=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(33600*3),3),info=new T.BufferAttribute(new Float32Array(33600*3),3)
  geom.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));geom.setAttribute('info',info.setUsage(T.DynamicDrawUsage))
  const mat=new T.ShaderMaterial({transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,side:T.DoubleSide,depthTest:false,depthWrite:false,forceSinglePass:true,
- vertexShader:`attribute vec3 info;varying vec3 v;
- void main(){v=info;gl_Position=vec4(position.xy/96.,0.,1.);}`,
- fragmentShader:`varying vec3 v;void main(){
+ vertexShader:`attribute vec3 info;varying vec3 v;varying float ownTrail;
+ void main(){v=info;ownTrail=position.z;gl_Position=vec4(position.xy/96.,0.,1.);}`,
+ fragmentShader:`varying vec3 v;varying float ownTrail;void main(){
   float d=abs(v.x),age=max(v.y,0.),w=.48+.31*age,r=(d-.63-age*3.45)/w;
   float a=v.z*pow(max(0.,1.-age/7.),2.)*smoothstep(.012,.105,age);
   float wave=a*.365*cos(r*1.57)*exp(-.42*r*r);
   float foam=a*(exp(-r*r*.8)*.92+1.25*exp(-d*d/(.28+age*3.8))+.33*smoothstep(0.,1.,-r));
-  gl_FragColor=vec4(wave,foam,0.,0.);
+  gl_FragColor=vec4(wave,foam,foam*ownTrail,0.);
  }`})
  const mesh=new T.Mesh(geom,mat);mesh.frustumCulled=false;scene.add(mesh)
  const centre=new T.Vector2()
  function draw(renderer,boats,t){
   centre.set(boats[0].x,boats[0].z)
-  let n=0
+  let n=0,player=0
   function vert(p,s){
    const age=t-p.t,w=(3.4+age*5.12)*s
-   pos.setXYZ(n,p.x-centre.x+p.dx*w,p.z-centre.y+p.dz*w,0)
+   pos.setXYZ(n,p.x-centre.x+p.dx*w,p.z-centre.y+p.dz*w,player)
    info.setXYZ(n++,w,age,p.power)
   }
   for(const b of boats){
+   player=b.id===0?1:0
    const a=b.wake.nodes
    for(let i=1;i<a.length;i++){
     const p=a[i-1],q=a[i]
@@ -225,11 +226,12 @@ uniform vec2 focus;uniform float amplitude;
 uniform sampler2D trail;
 uniform mat4 lightMatrix;
 varying vec3 world,shadow;
-varying vec2 slope,wake;
+varying vec2 slope;
+varying vec3 wake;
 varying float crest;
-vec2 trailAt(vec2 p){
+vec3 trailAt(vec2 p){
  vec2 a=(p-focus)/192.;
- return texture2D(trail,a+.5).rg*(1.-smoothstep(.405,.496,max(abs(a.x),abs(a.y))));
+ return texture2D(trail,a+.5).rgb*(1.-smoothstep(.405,.496,max(abs(a.x),abs(a.y))));
 }
 void main(){
  vec2 p=position.xz+focus; float h=0.;
@@ -264,10 +266,12 @@ const frag=`
 #include <packing>
 uniform int circuit;
 varying vec3 world,shadow;
-varying vec2 slope,wake;
+varying vec2 slope;
+varying vec3 wake;
 varying float crest;
 uniform sampler2D detail,bed,reflection,shadows;
 uniform vec3 sun,fogCol;
+uniform vec4 ribbon;
 uniform bool dusk;
 uniform vec2 screen;
 uniform float t,screenRise;
@@ -317,6 +321,7 @@ void main(){
  caust+=texture2D(detail,sand.yx*.064+wav*.021-vec2(.008*t,.011*t)).a;
  vec3 deep=mix(vec3(.002,.174,.245),vec3(.002,.048,.137),smoothstep(2.,12.,dep));
  vec3 shallow=mix(vec3(.48,.79,.58),vec3(.015,.625,.56),smoothstep(.1,2.6,dep));
+ if(circuit==6){deep*=vec3(.77,.98,1.22);shallow*=vec3(.71,.97,1.16);}
  if(circuit==1){deep*=vec3(1.,.88,1.2);shallow*=vec3(.78,.85,1.12);}
  if(circuit==2){
   deep*=vec3(.9,1.07,.83);
@@ -410,6 +415,7 @@ void main(){
   foamColor=vec3(.124,.349,.526)*(.67+.41*smoothstep(.028,.48,dot(n,sun)))+.082*refl;
   mask*=.929;
  }
+ foamColor=mix(foamColor,ribbon.rgb*(night?.89:1.16),ribbon.a*smoothstep(.03,.80,wake.b)*.85);
  foamColor*=1.-cloud*(night?.095:.262);
  col=mix(col,foamColor*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
  col+=vec3(.37,.64,.81)*(rings*(night?.103:.178)+flash*(.033+.15*nv));
@@ -435,7 +441,7 @@ export function buildSea(scene,renderer,sun){
   sky:fill?.color.clone(),ground:fill?.groundColor.clone(),ambient:fill?.intensity}
  let daylight=null,evening=null,midnight=null,requestedSunset=false,sky=-1,refresh=false
  const mirror=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(800,450),wake=makeWake()
- const uniforms={t:0,dusk:false,rain:0,cloud:0,flash:0,circuit:mapId,screenRise:1,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
+ const uniforms={ribbon:new T.Vector4(0,0,0,0),t:0,dusk:false,rain:0,cloud:0,flash:0,circuit:mapId,screenRise:1,amplitude:1,focus:wake.centre,reflection:rt.texture,detail:noiseTex(),bed:makeDepth(),trail:wake.target.texture,
  sun:sunDir,lightMatrix:sun.shadow.matrix,shadows:null,fogCol:scene.fog.color,screen:new T.Vector2(),hulls:Array.from({length:8},()=>new T.Vector4(2000,2000,1,0))}
  for(const k in uniforms)uniforms[k]={value:uniforms[k]}
  const front=buildWeather(scene,sun,fill,uniforms.detail.value)
@@ -513,5 +519,9 @@ export function buildSea(scene,renderer,sun){
   setSunset(requestedSunset)
   refresh=true
  }
- return {resize,update,setSunset,setStorm,sunDir,changeMap,get night(){return sky===2}}
+ function setTrail(hex){
+  const c=new T.Color(hex||0xffffff)
+  uniforms.ribbon.value.set(c.r,c.g,c.b,hex?1:0)
+ }
+ return {resize,update,setSunset,setStorm,sunDir,changeMap,setTrail,get night(){return sky===2}}
 }

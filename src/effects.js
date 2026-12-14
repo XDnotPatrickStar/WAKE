@@ -714,6 +714,13 @@ function createSound() {
   function cue(name) {
     if(!ctx)return;
     switch(name) {
+      case 'aerial':
+        tone(98,98,.18,1.5,0,'triangle');tone(147,147,.12,1.1,.24);break;
+      case 'grid': tone(196,392,.12,.24,0,'triangle');break;
+      case 'replay': burst(wash,.44,.64);tone(435,94,.21,.61,0,'triangle');break;
+      case 'podium':
+        [293.66,369.99,440,587.33,880].forEach((f,i)=>tone(f,f,.18,1.5,.12*i,'triangle'));
+        burst(wash,.36,1.25);break;
       case 'draft':
         tone(288,576,.23,.16,0,'triangle');
         tone(432,864,.24,.13,.042,'triangle');

@@ -4,7 +4,7 @@ import {boat,resetBoat,tickBoat,aiInput,hitGate,N,gates,setMap,setSwell,setRaceS
 
 const defaults={pump:0,nozzle:0,fins:0}
 assert.deepEqual(cleanTune(null),defaults)
-assert.deepEqual(cleanTune({pump:'1',nozzle:-1,fins:4,unknown:true}),defaults)
+assert.deepEqual(cleanTune({pump:'1',nozzle:-1,fins:9,unknown:true}),defaults)
 assert.deepEqual(cleanTune({pump:1,nozzle:2,fins:1.5}),{pump:1,nozzle:2,fins:0})
 assert.deepEqual(tuning(defaults),stock)
 assert.equal(stock.modified,false)
@@ -39,7 +39,7 @@ function measure(tune,classic){
  const speed=classic?28:42
  const launch=probe(tune,100,{classic})
  const high=probe(tune,600,{speed,classic})
- const boost=probe(tune,500,{speed,classic,boost:true})
+ const boost=probe(tune,600,{speed,classic,boost:true})
  const corner=probe(tune,65,{speed,classic,turn:.72,slide:true})
  const mirror=probe(tune,65,{speed,classic,turn:-.72,slide:true})
  const grip=probe(tune,35,{speed,classic,lateral:7,slide:true})
@@ -48,10 +48,10 @@ function measure(tune,classic){
  if(classic){
   assert.equal(boost.emptyAt,0)
   assert.equal(boost.charge,1)
-  assert.deepEqual(boost,probe(tune,500,{speed,classic}))
+  assert.deepEqual(boost,probe(tune,600,{speed,classic}))
  }else{
   assert.ok(boost.peak>high.speed)
-  assert.ok(boost.emptyAt>2&&boost.emptyAt<5)
+  assert.ok(boost.emptyAt>2&&boost.emptyAt<6)
   assert.equal(probe(tune,50,{speed,brake:1,boost:true}).charge,1)
  }
  return {launch:launch.speed*3.6,high:high.speed*3.6,peak:boost.peak*3.6,
@@ -71,8 +71,8 @@ for(const pump of parts.pump.keys())for(const nozzle of parts.nozzle.keys())for(
  }
  testCases.push({spec,tune,jet:measure(tune,false),classic:measure(tune,true)})
 }
-assert.equal(testCases.length,27)
-assert.equal(new Set(testCases.map(c=>JSON.stringify(c.tune))).size,27)
+assert.equal(testCases.length,216)
+assert.equal(new Set(testCases.map(c=>JSON.stringify(c.tune))).size,216)
 assert.deepEqual(measure(undefined,false),testCases[0].jet,'legacy hull without tune must equal stock')
 assert.deepEqual(measure(undefined,true),testCases[0].classic)
 
