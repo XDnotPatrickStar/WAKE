@@ -211,16 +211,15 @@ function showGarage(shop=false){
  if(changing||phase!=='menu'||dialog)return
  unlockSound();dialog='garage';keys.clear();show('menu',false);workshop.open(shop===true)
 }
-let gallery
 function openGallery(){
  if(changing||phase!=='menu'||dialog)return
  unlockSound();keys.clear();dialog='gallery';show('menu',false);setRunningLights(false)
- gallery??=createGallery({renderer,model:models[0],profile,rivals,cue:()=>fx.cue('select'),onClose:()=>{
+ gallery.open()
+}
+const gallery=createGallery({renderer,model:models[0],profile,rivals,cue:()=>fx.cue('select'),onClose:()=>{
   gallery.close();scene.add(models[0]);setRunningLights(mapId===3)
   dialog='';keys.clear();forceCam=true;show('menu',true);club.show('profile')
  }})
- gallery.open()
-}
 function openClub(which){
  if(changing||phase!=='menu'||dialog)return
  unlockSound();keys.clear();club.show(which)
@@ -373,7 +372,7 @@ function syncModels(){
  course.group.visible=phase!=='menu'&&mode!=='free'
  show('menu',phase==='menu');show('hud',phase!=='menu');show('modal',false)
 }
-const anchors=[[3,116,.923],[-12,76,.91],[26,459,.54],[0,81,-.18],[10,128,.015],[3,142,.015],[4,130,.02],[4,130,.025]]
+const anchors=[[0,226,.21],[0,185,.16],[26,459,.54],[0,81,-.18],[10,128,.015],[3,142,.015],[4,130,.02],[4,130,.025]]
 function home(after){
  cinema.reset();cinema.lights(0)
  if(club.active)club.close()
@@ -827,12 +826,12 @@ function view(dt,boats,t){
  }
  camera.up.set(0,1,0)
  if(phase==='menu'){
-  const yaw=anchors[mapId][2]+(mapId===3?.054:.10)*Math.sin(t*.17)
+  const yaw=anchors[mapId][2]+(mapId===3?.054:mapId<2?.065:.10)*Math.sin(t*.17)
   const r=(mapId===3?4.75:4.85)*Math.max(1,1.67/camera.aspect)
   const offset=r*Math.min(2.2,camera.aspect)*(mapId===3?.163:.152)
-  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===7?1.13:mapId===6?1.11:mapId===5?1.18:mapId===3||mapId===4?1.04:mapId===2?.95:1.24)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
-  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===7?1.24:mapId===6?1.02:mapId===5?1.20:mapId===4?1.15:mapId===3?1.012:mapId===2?.87:.795),b.z-Math.sin(yaw)*offset)
-  camera.fov=mapId===7?52:mapId===6?48:mapId>=4?46:mapId===3?43:39
+  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===7?1.13:mapId===6?1.11:mapId===5?1.18:mapId===3||mapId===4?1.04:mapId===2?.95:mapId===1?1.17:1.42)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
+  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===7?1.24:mapId===6?1.02:mapId===5?1.20:mapId===4?1.15:mapId===3?1.012:mapId===2?1.1:mapId===1?1.45:1.38),b.z-Math.sin(yaw)*offset)
+  camera.fov=mapId===7?52:mapId===6?48:mapId>=4?46:mapId===3?43:mapId===2?45:51
   camera.lookAt(aim)
  }else{
   const speed=clamp(b.speed/(b.classic?36:46)),k=forceCam?1:dt
@@ -1034,7 +1033,9 @@ let prev=0,acc=0,avg=0,bucket=0,slow=0,fps=0,warm=0
 function animate(ts){
  const real=prev?(ts-prev)*.001:0;prev=ts
  const dt=Math.min(real,.08)
- frames++;readPad();broadcast()
+ if(frames<2&&!dialog&&phase==='menu')gallery.prime()
+ frames++
+ readPad();broadcast()
  if(cinema.active){cinema.render(dt);requestAnimationFrame(animate);return}
  if(dialog==='gallery'){
   gallery.render(dt,ts*.001);fx.update(0,t,boats,false)

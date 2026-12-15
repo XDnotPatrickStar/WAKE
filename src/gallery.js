@@ -23,6 +23,44 @@ function contents(data,model,rivals){
 const arrow='<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg>'
 export function createGallery({renderer,model,profile,onClose,cue,rivals}){
  let room,root,sections,section=0,index=0,wall=false,yaw=0,pitch=0,zoom=1
+ // Prime both shader variants while the startup curtain is up, before the
+ // first interactive frame. Only one hall and one mirror are kept per game.
+ let revision,day,entering=false,deferred=[],primed=false
+ const loading=document.querySelector('#loading')
+ function prepare(){
+  const data=profile.data,today=new Date().toDateString()
+  if(room){
+   if(data.rev!==revision||today!==day){
+    room.refresh(data,contents(data,model,rivals))
+    revision=data.rev;day=today
+   }
+   return true
+  }
+  sections=contents(data,model,rivals)
+  room=galleryHall(model,sections,data)
+  if(!room)return false
+  revision=data.rev;day=today
+  const target=renderer.getRenderTarget()
+  try{
+   renderer.compile(room.hall,camera)
+   renderer.setRenderTarget(room.floor.getRenderTarget())
+   renderer.compile(room.hall,camera)
+  }finally{renderer.setRenderTarget(target)}
+  return true
+ }
+ function prime(){
+  if(primed||root||entering)return
+  try{
+   if(!room&&!prepare())return
+   primed=true
+  // Render the real materials once at startup. The world pass overwrites
+  // this back buffer before the browser presents it.
+   render(0,0,true)
+  }catch(e){
+   primed=true;room?.dispose();room=null
+   console.warn("Hall warmup skipped",e)
+  }
+ }
  let dx=0,dy=0,drag=null,frame=0
  const camera=new T.PerspectiveCamera(42,1,.025,50)
  const position=new T.Vector3(),aim=new T.Vector3(),want=new T.Vector3()
@@ -69,9 +107,17 @@ export function createGallery({renderer,model,profile,onClose,cue,rivals}){
   focus(+n,0,true)
  }
  function open(){
-  if(room)return
-  sections=contents(profile.data,model,rivals)
-  room=galleryHall(model,sections,profile.data)
+  if(root||entering)return
+  entering=true
+  if(!prepare()){
+   loading.querySelector('div').textContent='正在准备荣誉陈列室'
+   loading.hidden=false
+   return
+  }
+  showRoom()
+ }
+ function showRoom(){
+  entering=false;dx=dy=0;loading.hidden=true
   const awards=sections.slice(1,4).flatMap(x=>x.items)
   root=document.createElement('div')
   root.id='gallery'
@@ -125,9 +171,16 @@ export function createGallery({renderer,model,profile,onClose,cue,rivals}){
   }
   focus(0)
   render(.001,0,true)
+  for(const key of deferred)input(key)
+  deferred=[]
  }
  function input(code){
-  if(!room)return
+  if(entering){
+   if(code==='Escape')onClose()
+   else if(deferred.length<10)deferred.push(code)
+   return
+  }
+  if(!root)return
   const command={ArrowLeft:'prev',ArrowRight:'next',KeyA:'prev',KeyD:'next',Escape:'close',Enter:'inspect',Space:'reset',KeyR:'reset'}
   if(command[code])return choose(command[code])
   if(['KeyQ','ArrowUp'].includes(code))return choose(section-1)
@@ -136,7 +189,11 @@ export function createGallery({renderer,model,profile,onClose,cue,rivals}){
   if(['KeyW','KeyS','Minus','Equal'].includes(code))zoom=clamp(zoom+(['KeyS','Minus'].includes(code)?.1:-.1),section===4?.87:.59,1.18)
  }
  function render(dt,t,instant=false){
-  if(!room)return
+  if(entering){
+   if(prepare())showRoom()
+   return
+  }
+  if(!root&&!instant)return
   const a=viewed(),ease=instant?1:1-Math.exp(-dt*9.7)
   frame++
   dx+=(yaw-dx)*ease;dy+=(pitch-dy)*ease
@@ -162,9 +219,8 @@ export function createGallery({renderer,model,profile,onClose,cue,rivals}){
   renderer.render(room.hall,camera)
  }
  function close(){
-  if(!room)return
-  root.remove();root=null;drag=null
-  room.dispose();room=null;sections=null
+  loading.hidden=true;entering=false;deferred=[]
+  root?.remove();root=null;drag=null
  }
- return {open,input,render,close}
+ return {prime,open,input,render,close}
 }

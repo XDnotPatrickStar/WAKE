@@ -2,8 +2,9 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {createCraft,stampLogo} from './craft.js'
+import {stampLogo} from './craft.js'
 import {money} from './career.js'
+import softboxURL from './postcards/softbox.png'
 import windowView from './postcards/hall.jpg'
 
 const {sin,cos,PI}=Math,tau=2*PI
@@ -69,25 +70,15 @@ function marble(){
  floor.rotation.x=-PI/2
  return floor
 }
+// Baked by tools/bake-hall.mjs. The static reflection never needs runtime PMREM.
+let failed=false
+const env=softbox(),envStart=performance.now()
+const sky=new T.TextureLoader().load(windowView)
+sky.colorSpace=T.SRGBColorSpace
 function softbox(){
- const t=canvas(1024,512,c=>{
-  c.fillStyle='#171d26';c.fillRect(0,0,1024,512)
-  const bounce=c.createLinearGradient(0,299,0,512)
-  bounce.addColorStop(0,'#8a7353');bounce.addColorStop(.22,'#2c3f4f');bounce.addColorStop(.34,'#ebe4d6')
-  bounce.addColorStop(.43,'#453327');bounce.addColorStop(1,'#57616d')
-  c.fillStyle=bounce;c.fillRect(0,299,1024,213)
-  c.fillStyle='#4c4852';c.fillRect(0,276,1024,44)
-  for(let i=0;i<16;i++){
-   c.fillStyle=i%5===2?'#ceeeff':i%3?'#60584d':'#fff8e2'
-   c.fillRect(i*64,147,38,120)
-   c.fillStyle='#ffffee';c.fillRect(i*64,90,60,14)
-   c.fillStyle='#d7e1e6';c.fillRect(i*64,303,58,8)
-  }
-  c.fillStyle='#dbf0ff';c.fillRect(115,117,280,134)
-  c.fillStyle='#55667b'
-  for(let i=0;i<4;i++)c.fillRect(117+70*i,117,5,134)
- })
- t.mapping=T.EquirectangularReflectionMapping
+ const t=new T.TextureLoader().load(softboxURL,undefined,undefined,()=>{failed=true})
+ t.mapping=T.CubeUVReflectionMapping;t.colorSpace=T.SRGBColorSpace
+ t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter
  return t
 }
 
@@ -129,24 +120,30 @@ function batch(group){
  for(const m of [...group.children]){
   if(!m.isMesh||m.isReflector||m.material.map||m.material.vertexColors||m.material.transparent)continue
   m.updateMatrix()
-  const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry
+  const geo=m.geometry
   geo.applyMatrix4(m.matrix)
   if(!batches.has(m.material))batches.set(m.material,[])
   batches.get(m.material).push(geo)
   group.remove(m)
-  if(m.geometry.index)m.geometry.dispose()
  }
  for(const [mat,geos] of batches){
-  const combined=mergeGeometries(geos)
+  const indexed=geos.every(g=>g.index)
+  const inputs=indexed?geos:geos.map(g=>g.index?g.toNonIndexed():g)
+  const combined=mergeGeometries(inputs)
+  if(!indexed)inputs.forEach((g,i)=>{if(g!==geos[i])g.dispose()})
   group.add(new T.Mesh(combined,mat))
   for(const geo of geos)geo.dispose()
  }
 }
 
 export function galleryHall(model,sections,data){
+ if(!env.image&&!failed){
+  if(performance.now()-envStart<12000)return null
+  failed=true
+ }
  const hall=new T.Scene(),materials=new Set()
- const env=softbox()
- hall.environment=env;hall.environmentIntensity=1.42
+
+ hall.environment=failed?null:env;hall.environmentIntensity=1.42
  hall.background=new T.Color('#e5f3fb')
  function owned(m){materials.add(m);return m}
  const basic=color=>owned(new T.MeshBasicMaterial({color}))
@@ -173,8 +170,6 @@ export function galleryHall(model,sections,data){
   const o=add(p,new T.PlaneGeometry(w,d),shadowMat,x,y,z)
   o.rotation.x=-PI/2
  }
- const sky=new T.TextureLoader().load(windowView)
- sky.colorSpace=T.SRGBColorSpace
  const sea=panel(hall,sky,16.32,8.5,0,.99,-14)
  sea.material.color.set('#e4f3fa')
  const floor=marble()
@@ -372,28 +367,14 @@ export function galleryHall(model,sections,data){
   return base
  }
  function inscription(parent,item,width,y,z){
-  const tex=canvas(640,92,(c,w,h)=>{
+  function draw(c,w,h){
    c.fillStyle='#12232f';c.fillRect(0,0,w,h)
    print(c,item.granted?'◆':'◇',42,46,33,item.granted?'#f4ca7a':'#a1b0be')
    print(c,item.label,343,48,42,item.granted?paper:'#c4d0d7','center',508)
-  })
-  panel(parent,tex,width,width*92/640,0,y,z)
- }
- const sharedHelmet=rivalHelmet()
- function rivalHelmet(){
-  // Work on a separate editable shell. Restore the player's number on the
-  // shared decal atlas before drawing another frame.
-  const player=Number(model.name.slice(-2)),make=createCraft(0)
-  return {
-   take(item){
-    const id=item.rewards.find(id=>id.startsWith('helmet.'))
-    make.userData.customize({number:player,helmet:Number(id?.slice(7))})
-    const helmet=mounted(make,true)
-    helmet.scale.setScalar(1.31)
-    return helmet
-   },
-   dispose(){make.children[0].geometry.dispose();make.children[0].skeleton.dispose()}
   }
+  const tex=canvas(640,92,draw)
+  item.relabel=()=>{draw(tex.image.getContext('2d'),640,92);tex.needsUpdate=true}
+  panel(parent,tex,width,width*92/640,0,y,z)
  }
  const backdrop=canvas(512,512,(c,w,h)=>{
   c.fillStyle='#142330';c.fillRect(0,0,w,h)
@@ -402,38 +383,47 @@ export function galleryHall(model,sections,data){
   for(let i=0;i<w;i+=9){c.fillStyle='#09172345';c.fillRect(i,0,2,h)}
  })
  const ghostMat=owned(new T.MeshStandardMaterial({color:0x7b939e,metalness:.26,roughness:.55,wireframe:false}))
- function pedestal(p,x,accent){
+ // The geometry never changes on unlock. Retain references to each original
+ // finish and switch only the display case that changed.
+ function lockable(item,sculpture){
+  const finishes=[]
+  sculpture.traverse(m=>{if(m.isMesh)finishes.push([m,m.material])})
+  item.finish=locked=>{for(const [m,mat] of finishes)m.material=locked?ghostMat:mat}
+  item.finish(!item.granted)
+ }
+ function pedestal(item,p,x,accent){
   const tray=group(p,x,.028,0)
   disk(tray,.226,.052,steel,.038)
   disk(tray,.21,.012,accent,.07)
   disk(tray,.215,.014,satin,.082)
   patch(tray,0,.011,0,.66,.66)
   batch(tray)
+  const trim=tray.children.find(m=>m.material===accent)
+  item.trim??=[]
+  item.trim.push([trim,accent])
+  if(!item.granted)trim.material=unlit
   return group(tray,0,.09,0)
  }
  function exhibit(parent,item,variant,isRival){
   const cell=group(parent,0,0,.062)
   const granted=item.granted
-  const accent=granted?colorMat(item.color):unlit
-  const cup=pedestal(cell,isRival?-.257:0,granted?light:unlit)
+  const accent=colorMat(item.color)
+  const cup=pedestal(item,cell,isRival?-.257:0,light)
   const sculpture=award(cup,variant,accent,!isRival,false)
-  if(!granted)sculpture.traverse(m=>{if(m.isMesh)m.material=ghostMat})
+  lockable(item,sculpture)
   item.figures=[{object:cup,angle:0}]
   if(isRival){
    sculpture.scale.setScalar(.88)
-   const helmet=pedestal(cell,.257,granted?accent:unlit)
+   const helmet=pedestal(item,cell,.257,accent)
    disk(helmet,.067,.27,steel,.14)
    disk(helmet,.108,.027,satin,.268)
-   const replica=place(helmet,sharedHelmet.take(item),0,.459)
-   if(!granted){
-    const {finish,color}=replica.geometry.attributes
-    for(let i=0;i<color.count;i++){
-     const val=finish.getX(i)<.16?.055:.185
-     color.setXYZ(i,val*.65,val*.86,val)
-     finish.setXYZ(i,.55,.35,0)
-    }
-   }
-   if(granted){
+   const id=item.rewards.find(id=>id.startsWith('helmet.'))
+   const replica=place(helmet,model.userData.copyHelmet(Number(id.slice(7)),mounted),0,.459)
+   replica.scale.setScalar(1.31)
+   const paint=replica.material
+   item.helmet=locked=>{replica.material=locked?ghostMat:paint}
+   item.helmet(!granted)
+   {
     // Signed band on each rider's display stand.
     const mark=canvas(380,188,(c,w,h)=>{
      c.fillStyle='#111d2b';c.fillRect(0,0,w,h)
@@ -443,13 +433,15 @@ export function galleryHall(model,sections,data){
      c.beginPath();c.moveTo(52,151);c.lineTo(334,129);c.lineTo(122,151);c.fill()
     })
     const sign=owned(new T.MeshBasicMaterial({map:mark}))
-    add(helmet,new T.CylinderGeometry(.068,.068,.08,32,1,true,-1.11,2.22),sign,0,.146,0,-2.45)
+    item.signature=add(helmet,new T.CylinderGeometry(.068,.068,.08,32,1,true,-1.11,2.22),sign,0,.146,0,-2.45)
+    item.signature.visible=granted
    }
    item.figures.push({object:helmet,angle:2.45})
   }
   inscription(cell,item,.85,-.068,.328)
   return cell
  }
+ let redrawStats
  const rows=[.67,1.95]
  function cabinet(section,right){
   const side=right?1:-1
@@ -503,8 +495,8 @@ export function galleryHall(model,sections,data){
   section.target=wall.localToWorld(v(0,1.78,0))
   batch(wall)
  }
- cabinet(sections[1],false);cabinet(sections[2],true)
- sharedHelmet?.dispose()
+ cabinet(sections[1],false)
+ cabinet(sections[2],true)
 
  // Gold crown pavilion and illuminated lifetime statistics panel.
  for(const side of [-1,1]){
@@ -528,18 +520,20 @@ export function galleryHall(model,sections,data){
    inscription(stage,item,.97,.475,.711)
    const crown=award(stage,0,champagne,false,true)
    crown.position.y=.814;crown.scale.setScalar(2.81)
-   if(!item.granted)crown.traverse(m=>{if(m.isMesh)m.material=ghostMat})
+   lockable(item,crown)
    item.figures=[{object:crown,angle:.24}]
    item.target=stage.localToWorld(v(0,1.716,0))
    item.yaw=wall.rotation.y
    batch(stage)
   }else{
-   const item=sections[4].items[0],s=data.stats
-   const metrics=[
+   const item=sections[4].items[0]
+   function paint(c,w,h){
+    const s=data.stats
+    const metrics=[
     ['参赛场次',s.races],['冠军次数',s.wins],['登上领奖台',s.podiums],
     ['累计里程',(s.meters/1000).toFixed(1)+' km'],['最高时速',s.peak.toFixed(1)+' km/h'],['比赛收入',money(s.earned)+' CR']
    ]
-   const stats=canvas(2048,1120,(c,w,h)=>{
+
     c.fillStyle='#0e202f';c.fillRect(0,0,w,h)
     wash(c,1817,37,1197,890,'#1c6570','#12384700')
     stampLogo(c,148,126,336,66,paper,cyan)
@@ -551,7 +545,9 @@ export function galleryHall(model,sections,data){
      print(c,value,x,y+117,97,paper,'left',513)
     }
     c.fillStyle=cyan;c.fillRect(148,1005,155,9)
-   })
+   }
+   const stats=canvas(2048,1120,paint)
+   redrawStats=()=>{paint(stats.image.getContext('2d'),2048,1120);stats.needsUpdate=true}
    box(wall,4.4,2.44,.18,satin,0,2.08,-.066)
    panel(wall,stats,4.34,2.38,0,2.08,.03)
    item.target=wall.localToWorld(v(0,2.08,.03))
@@ -562,10 +558,30 @@ export function galleryHall(model,sections,data){
  batch(hall)
  return {
   hall,floor,
+  refresh(next,labels){
+   if(JSON.stringify(next.garage)!==JSON.stringify(data.garage)){
+    const copy=mounted(model)
+    boat.geometry.dispose()
+    boat.geometry=copy.geometry
+   }
+   const statsDirty=next.rep!==data.rep||JSON.stringify(next.stats)!==JSON.stringify(data.stats)
+   data=next
+   if(statsDirty)redrawStats()
+   sections.forEach((section,i)=>section.items.forEach((item,j)=>{
+    const update=labels[i].items[j],changed=update.granted!==item.granted
+    Object.assign(item,update)
+    if(!changed)return
+    item.finish(!item.granted)
+    item.helmet?.(!item.granted)
+    if(item.signature)item.signature.visible=item.granted
+    for(const [mesh,mat] of item.trim||[])mesh.material=item.granted?mat:unlit
+    item.relabel()
+   }))
+  },
   dispose(){
    floor.dispose()
    hall.traverse(o=>o.geometry?.dispose())
-   const textures=new Set([env])
+   const textures=new Set()
    for(const m of materials){if(m.map)textures.add(m.map);m.dispose()}
    for(const t of textures)t.dispose()
    hall.clear()

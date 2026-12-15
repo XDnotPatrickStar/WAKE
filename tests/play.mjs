@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
+import {stations} from '../src/radio.js'
 const args=process.argv.slice(2),visible=args.includes('visible')
 const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:!visible,args:['--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--window-size=1440,900','--ignore-gpu-blocklist']})
 try{
@@ -23,11 +24,17 @@ try{
   await delay(1200);await shot('title')
   await press('h');await shot('help');await press('Escape')
   await press('o');await shot('options');await press('Escape')
-  for(const [code,index,track] of [['n',0,1],['b',1,0],['n',1,1],['b',2,0],['n',2,1],['b',-1,0],['b',0,0]]){
+  const dial=async(code,index,track)=>{
     await press(code);await delay(170)
     assert.deepEqual(await page.evaluate(()=>mix().radio),{index,track})
   }
-  console.log('CHECKED 3 STATIONS + ALL SONGS + OFF')
+  for(const [index,station] of stations.entries()){
+    if(index)await dial('b',index,0)
+    for(let track=1;track<station.tracks.length;track++)await dial('n',index,track)
+    await dial('n',index,0)
+  }
+  await dial('b',-1,0);await dial('b',0,0)
+  console.log('CHECKED',stations.length,'STATIONS + ALL SONGS + OFF')
   await press('t');await delay(500);await shot('sunset');await press('t')
   await press('ArrowUp');await press('ArrowUp');await press('Enter');await check('run')
   await press('3');await page.keyboard.down('w');await delay(4250)

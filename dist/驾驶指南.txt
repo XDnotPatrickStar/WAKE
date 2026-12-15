@@ -1,5 +1,5 @@
 WAKE / 破浪
-云上争锋 · Windows x64 版 1.7.0
+云上争锋 · Windows x64 版 1.7.1
 
 快速开始
 新存档默认从云端水城开始，已有记录会保留之前的选图。使用 WAKE.exe --cloud 可直接前往云端水城，--bay 前往白湾，--storm 前往雨林淘汰赛。按 Enter 开赛，W 加速，A / D 转向，Shift 冲刺。穿过粉色闪电标后按 E 使用道具。
@@ -50,9 +50,9 @@ A 默认为原厂。B 适合弯道，低螺距叶轮起步快，脉冲喷口冲�
 
 八条赛道
 星级表示赛道难度，可独立调节 AI 强度。
-01　珊瑚湾　★☆☆☆☆　1.81 km　灯塔码头旁的经典环岛赛，适合练习贴水冲刺。
-02　双环港　★★★☆☆　2.23 km　港口集装箱、吊机、列车和斜拉桥。八字航道在桥下交叉，跟着小地图高亮路线穿过正确的门。
-03　熔岩峡　★★★★★　2.39 km　在火山岛的石拱和瀑布间连续变向。拱门附近的短浪会抬起艇首，落水后再加速出弯。
+01　珊瑚湾　★☆☆☆☆　1.81 km　彩翼帆桥、海崖酒店和热气球节。沿灯塔外侧练习贴水冲刺。
+02　双环港　★★★☆☆　2.23 km　穿越货轮和龙门吊，追着列车驶向港湾摩天轮。八字航道在桥下交叉，跟着小地图高亮路线穿过正确的门。
+03　熔岩峡　★★★★★　2.39 km　沿着熔岩入海的白汽，在火山石拱和瀑布间连续变向。拱门附近的短浪会抬起艇首，落水后再加速出弯。
 04　夜幕都市　★★★★☆　2.85 km　夜晚限定。滨河直道长约 460 米，在摩天轮和观景塔之间冲刺，进入折返弯前松开 Shift，注意桥下拱廊出口的下一个检查门。
 05　尖峰峡谷　★★★★★　3.17 km　在两座砂岩拱门间穿梭，两度驶过高架铁路下方。提前对准狭口，回正后再冲刺。
 06　风暴雨林　★★★★☆　2.62 km　穿过彩旗索桥，在飞瀑与神庙之间右转，找准下一个弯心。
@@ -81,10 +81,13 @@ A 默认为原厂。B 适合弯道，低螺距叶轮起步快，脉冲喷口冲�
 
 电台
 B 循环切台或关台，N 下一首。也可以点击主菜单右下方的电台和切歌按钮。调整“主音量”与“电台音量”可独立控制听感。首次交互后开始播放，切换窗口时可能自动暂停。
-98.7  APEX FM　　Liquid DnB　　Aerial Shift / Prism Chase
-104.2 NIGHTRUN　 Synthwave　　 Chrome Tides / Violet Interchange
-92.5  PALM CLUB　Tropical House　Guava Drift / Cabana Bounce
-三个游戏内电台均以实时合成方式播放原创器乐曲，可离线收听。
+98.7  APEX FM　Liquid DnB　Aerial Shift / Prism Chase / Slipstream / Sky Ladder
+104.2  NIGHTRUN　Synthwave　Chrome Tides / Violet Interchange / Glass Towers / Heat Mirage
+92.5  PALM CLUB　Tropical House　Guava Drift / Cabana Bounce / Pearl Beach / Mango Skies
+106.8  REDLINE　Big Beat　Ignition / Ash Circuit / Slip Angle / Heavy Water
+96.1  BLUE HOUR　UK Garage　Rain Check / Afterglow / Two Steps / Side Street
+101.4  ORBIT FM　Trance　Sun Halo / Airlock / Polar Flare / Lift Off
+六个电台共 24 首原创器乐曲，全程离线实时合成。
 
 开始驾驶
 解压整个文件夹，双击 WAKE.exe。程序通过本机 Microsoft Edge WebView2 运行，游戏资源均在本地。请将 EXE、DLL 和 WAKE.html 放在一起。也可以直接用 Edge 或 Chrome 打开 WAKE.html。浏览器版与 Windows 版各自保存成绩。
@@ -138,5 +141,4 @@ Alt + F4       退出 Windows 游戏
 运行环境
 需要支持 WebGL 2 的显卡、Windows x64 和 Microsoft Edge WebView2 运行时。本机已验证。游戏不依赖外部服务器，不需要安装 Node.js 或游戏编辑器。
 Windows 版的偏好、记录和 WebView2 缓存保存在 %LOCALAPPDATA%\WAKE Coral Bay\Profile。移动游戏目录可能导致本地记录与原路径分开。
-1.7 会沿用同一存储环境下 1.6 的车库、偏好、余额、成绩和已达成的赛事。新进度单独保存，不改写 1.5.1 存档。切换版本请使用独立目录，保留旧版本及其存储数据。
-
+1.7.1 沿用同一存储环境下 1.7.0 和 1.6 的车库、偏好、余额、成绩和已达成的赛事。新进度单独保存，不改写 1.5.1 存档。切换版本请使用独立目录，保留旧版本及其存储数据。

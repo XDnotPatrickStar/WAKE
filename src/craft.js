@@ -1059,6 +1059,15 @@ export function createCraft(index = 0) {
       }
       last=style;
     };
+    // Extract a display replica without allocating another complete RX-3 or
+    // changing the shared number atlas. Never yield while the override is live.
+    group.userData.copyHelmet = (helmet,copy) => {
+      const saved=last;
+      try {
+        group.userData.customize({...saved,helmet,visor:0});
+        return copy(group,true);
+      } finally { group.userData.customize(saved); }
+    };
     group.userData.customize();
   }
   const v1 = new V(), v2 = new V(), pivot = new V(), axis = new V(), pole = new V(), seg = new V();

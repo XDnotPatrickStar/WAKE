@@ -20,4 +20,4 @@ archival-work/
 .idea/
 Thumbs.db
 .DS_Store
-
+/media/

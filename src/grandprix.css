@@ -133,6 +133,7 @@ body.inClub :is(#menu,#radio,#hud,#modal){visibility:hidden}
 .gpHelp{height:5.6em;font-size:.84em;color:var(--dim);border-top:1px solid var(--ruled);justify-content:space-between}
 .gpHelp span{font-size:1em}
 .gpHelp button{display:flex;align-items:center;gap:.65em}
+#club[data-page=profile]{animation:none}
 .gpProfile{grid-template-columns:33fr 56fr}
 .gpLicense{background:linear-gradient(153deg,#164454,#082134 68%);padding:2em;color:white;display:flex;flex-direction:column;justify-content:space-between}
 .gpLicense>span{font:.85em var(--font);letter-spacing:.13em;color:#d4e1e6}

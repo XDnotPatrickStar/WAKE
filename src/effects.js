@@ -529,6 +529,14 @@ function firingWave(ctx,bright) {
 }
 
 function createSound() {
+  // Device discovery can block for hundreds of ms. Reserve one silent context
+  // during startup; connect sources and request playback only on user input.
+  const Audio=globalThis.AudioContext || globalThis.webkitAudioContext;
+  let idle;
+  if(Audio)try{
+    idle=new Audio({latencyHint:'interactive'});
+    if(idle.state==='running')idle.suspend().catch(()=>{});
+  }catch{} // Gesture-only platforms retry on unlock.
   let ctx,master,mixBus,mixer,noiseBuffer,vol=.72,wind,surfL,surfR,hiss,rumble,wash,impact,waterL,waterR;
   let rainL,rainR,thunder,crackle;
   let charge, rotor, compressor, jetWash, crossL, crossR, passing;
@@ -607,10 +615,10 @@ function createSound() {
     return {...out,cutoff:pipe.frequency,hz:voice.frequency,intakeHz,bite,fm,rpm:1450};
   }
   function unlock() {
-    const Audio=globalThis.AudioContext || globalThis.webkitAudioContext;
     if(!Audio)return;
     if(!ctx) {
-      ctx=new Audio({latencyHint:'interactive'});
+      ctx=idle||new Audio({latencyHint:'interactive'});idle=null;
+      ctx.resume().catch(()=>{});
       master=ctx.createGain();
       master.gain.value=vol;
       mixBus=ctx.createDynamicsCompressor();

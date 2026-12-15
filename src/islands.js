@@ -1,5 +1,8 @@
 // Reefs, volcanic islands and the marina. All geometry is built once, in metres.
 import * as THREE from 'three'
+import {buildHarbour} from './harbour.js'
+import {buildCoral} from './coral.js'
+import {buildCaldera,lavaLots} from './caldera.js'
 import {mapId} from './sim.js'
 import {buildCloudCity} from './cloudcity.js'
 import {buildWhiteBay} from './whitebay.js'
@@ -226,7 +229,7 @@ function plantMaterials() {
   return {frond,canopy}
 }
 
-function terrain(batch,o,rnd,remote,volcano) {
+function terrain(batch,o,rnd,remote) {
   const {r,h,x,z}=o
   const n=max(27,Math.round((remote?.88:2)*r)), m=max(12,Math.round((remote?.33:.71)*r))
   const a0=tau*rnd(), seed=100*rnd()
@@ -240,13 +243,6 @@ function terrain(batch,o,rnd,remote,volcano) {
     peaks.push([cos(a)*d,sin(a)*d,i===0?1:.3+rnd()*.52,i===0?.53:.23+rnd()*.24])
   }
   function sample(u,v,d) {
-    if(volcano){
-      const spurs=sin(27*Math.atan2(v,u)+d*11+ns(u,v,5)*4.2)
-      const summit=fade(0,.124,d)
-      const scar=(ns(u,v,7)-.5)*11+(ns(v,u,32)-.5)*5
-      const cone=h*max(0,1.15-1.3*d)**1.47-32*(1-summit)
-      return (max(0,cone+scar+spurs*3.2)+1.2)*fade(1.04,.76,d)
-    }
     const warpX=(ns(u,v,4)-.5)*.27+(ns(u,v,16)-.5)*.085
     const warpZ=(ns(v,u,6)-.5)*.23+(ns(v,u,13)-.5)*.083
     let k=0
@@ -292,14 +288,6 @@ function terrain(batch,o,rnd,remote,volcano) {
     let col=tint(mix(ground,sand,beach),(.92+rnd()*.155)*(1-min(.56,max(0,ao*.078))))
     if(mapId===2){
       col=mix(tint(col,.51),0x375446,.19)
-      if(volcano){
-        const theta=tau*i/n
-        const fissure=theta*6+d*3.37+.37*sin(17*d)+.46*ns(a,b,16)
-        const molten=fade(.33,.044,abs(sin(fissure)))*fade(.84,.38,d)
-        const heat=max(molten,fade(.157,.087,d))
-        col=mix(col,0x312533,.85*fade(.81,.39,d))
-        if(heat>0)col=add(col,scale([3.39,.22,.004],heat))
-      }
     }
     for(let l=0;l<3;l++) batch.c[k+l]=col[l]
   }
@@ -523,7 +511,7 @@ function buildPort(scene,mats,docks){
   const lights=new Batch(),tram=new Batch(),rnd=rng(3930)
   const paint=[0xe34631,0x058ea2,0x15538a,0xe8a617,0xff7328,0xc4cbd2]
   const steel=0x3b5461,smoke=0x213445,yellow=0xffb315,aqua=0x15e6ea,rust=0xea461a
-  function container(f,a,x,y,z){
+  function container(b,f,a,x,y,z){
     const color=paint[floor(rnd()*paint.length)]
     const box=(dx,dy,dz,w,h,d,c)=>b.box(f(x+dx,y+dy,z+dz),w,h,d,c,a)
     box(0,0,0,2.43,2.61,11.91,color)
@@ -537,8 +525,9 @@ function buildPort(scene,mats,docks){
     }
   }
   for(const [i,d] of docks.entries()){
+    if(i===0||i>=4)continue
     const {x,z,length:l,width:w,angle:a}=d,f=frame([x,0,z],a)
-    const sign=i===0?1:-1
+    const sign=-1
     const box=(x,y,z,w,h,d,c)=>b.box(f(x,y,z),w,h,d,c,a)
     box(0,-.31,0,w,5.15,l,0x536470)
     box(0,2.17,0,w+.23,.51,l,0xb7b0a4)
@@ -554,35 +543,8 @@ function buildPort(scene,mats,docks){
     }
     for(let p=-l/2+7;p<l/2-6;p+=12.6)for(let col=0;col<3;col++){
       const rows=1+floor(2.6*rnd())
-      for(let level=0;level<rows;level++)container(f,a,sign*(2.92*col-10),3.76+level*2.68,p)
+      for(let level=0;level<rows;level++)container(b,f,a,sign*(2.92*col-10),3.76+level*2.68,p)
     }
-    // Trussed lifting gantry with stays, spreader, suspended load and cab.
-    const t=i===0?-20:i===1?14:0, c=i%2?yellow:rust
-    const arm=(p,q,r,col)=>b.rod(f(sign*p[0],p[1],t+p[2]),f(sign*q[0],q[1],t+q[2]),r,col)
-    for(const side of [-1,1]){
-      const dz=side*6
-      for(const dx of [1,10]){
-        box(sign*dx,3.15,t+dz,1.64,1.53,4,steel)
-        arm([dx,3,dz],[6+(dx-5.5)*.52,22,dz*.27],.92,c)
-      }
-      box(sign*5.8,12,t+dz*.64,8.1,.59,.95,c)
-      arm([5,24,side],[6,37,side],.69,c)
-      arm([6,37,side],[-13,24,side],.14,steel)
-      arm([6,37,side],[36,24,side],.14,steel)
-      arm([6,37,side],[23,24,side],.12,steel)
-      box(sign*13,22,t+side*1.68,57,.95,.48,c)
-      box(sign*13,24.4,t+side*1.68,57,.39,.42,c)
-      for(let j=-15;j<40;j+=2)arm([j,(j+15)%4===0?22:24.4,side*1.68],[j+2,(j+15)%4===0?24.4:22,side*1.68],.17,c)
-    }
-    box(6*sign,37,t,2.1,.7,3.2,white)
-    box(-11*sign,22.64,t,6.8,4.2,4.7,steel)
-    box(9*sign,20.22,t,3.8,3.45,5,white)
-    box(9*sign,20.47,t,3.94,1.74,5.14,0x0e536c)
-    const reach=i===0?37:i===1?31:27
-    box(reach*sign,21.52,t,4.6,.68,4.3,smoke)
-    for(const dx of [-1,1])for(const dz of [-1.6,1.6])arm([reach+dx,21.5,dz],[reach+dx,16,dz*2.4],.056,steel)
-    box(sign*reach,15.85,t,2.6,.51,11.33,yellow)
-    container(f,a,sign*reach,14.26,t)
     b.finish(scene,mats.solid,'Container terminal '+i)
     b=new Batch()
   }
@@ -630,7 +592,8 @@ function buildPort(scene,mats,docks){
   lights.finish(scene,new THREE.MeshBasicMaterial({vertexColors:true}),'Skyway markers',false)
   const shuttle=tram.finish(scene,mats.solid,'Harbour express')
   shuttle.matrixAutoUpdate=true
-  return t=>{shuttle.position.z=Z+137*sin(t*.218)}
+  const update=buildHarbour(scene,docks,{Batch,frame,canvasMap,mats,container})
+  return t=>{shuttle.position.z=Z+137*sin(t*.218);update(t)}
 }
 
 // Full-height window bays use repeating UVs and reflect the scene probe.
@@ -686,7 +649,7 @@ function skyline(scene,b,o,rnd,material){
 
 // Twin eroded arches use the same narrow passages as the standing wave sets.
 // Both spring points are on the solid islands; the centre has 25+ m of headroom.
-function buildCaldera(scene,mats,o){
+function buildArches(scene,mats){
   const rnd=rng(6391),cliffs=new Batch(),falls=new Batch(true),tips=new Batch(true)
   const mist=[]
   function arch(x,z,yaw,span,dir){
@@ -758,25 +721,18 @@ function buildCaldera(scene,mats,o){
   })
   // Small billboard pools, shared maps, continuous time even during a replay.
   const sprites=[]
-  for(let j=0;j<12+mist.length;j++){
+  for(const origin of mist){
     const mat=new THREE.SpriteMaterial({map:puff,transparent:true,depthWrite:false})
     const mesh=new THREE.Sprite(mat)
     scene.add(mesh)
-    sprites.push({mesh,origin:mist[j-12],phase:j<12?j/12:rnd()})
+    sprites.push({mesh,origin,phase:rnd()})
   }
   return t=>{
     sheet.offset.y=t*.677
     for(const {mesh,origin,phase} of sprites){
-      const u=(phase+t*(origin?.577:.061))%1
-      const radius=origin?6+10*u:34+70*u
-      if(origin){
-        mesh.position.set(origin[0]+3*u,origin[1]+6*u,origin[2]+3*u)
-        mesh.material.opacity=.58*sin(PI*u)
-      }else{
-        mesh.position.set(o.x+u*u*83+10*sin(phase*42),o.h+u*117,o.z+u*32+8*cos(phase*23))
-        mesh.material.color.setHex(u<.12?0xff8d36:0x67575c)
-        mesh.material.opacity=.88*fade(0,.13,u)*(1-fade(.36,1,u))
-      }
+      const u=(phase+t*.577)%1,radius=6+10*u
+      mesh.position.set(origin[0]+3*u,origin[1]+6*u,origin[2]+3*u)
+      mesh.material.opacity=.58*sin(PI*u)
       mesh.material.rotation=phase*7+u
       mesh.scale.set(radius,radius,1)
     }
@@ -787,8 +743,7 @@ function populate(scene,o,index,mats) {
   const rnd=rng((o.seed || (index+1)*4217) ^ 358621)
   const b=new Batch(),land=new Batch(),foliage=new Batch(true),leaf=new Batch(true)
   const remote=index>=(mapId===2?27:mapId===1?16:25)
-  const volcano=mapId===2 && index===0
-  const point=terrain(land,o,rnd,remote,volcano)
+  const point=terrain(land,o,rnd,remote)
   const {r,h}=o
   const city=mapId===1 && index<2
   if(city){
@@ -856,7 +811,6 @@ function populate(scene,o,index,mats) {
     // near-vertical streaks of bare rock visible through the higher treeline.
     for(let i=0;i<r*r*(remote?.066:.248);i++) {
       const a=tau*rnd(),d=.83*sqrt(rnd())
-      if (volcano&&d<.67)continue
       const p=point(a,d),[x,y,z]=p
       const slope=abs(y-point(a,d+.027)[1])/(.027*r)
       if (slope>2.27+rnd()*1.5 || byBeacon(a,d)) continue
@@ -899,7 +853,7 @@ function populate(scene,o,index,mats) {
   }
   if(!city && !remote && r>=19) for(let j=0;j<r*.56;j++) {
     const a=rnd()*tau,d=.29+rnd()*.5,size=1.6+rnd()*r*.043
-    if(!byBeacon(a,d)&&(!volcano||d>.69)) {
+    if(!byBeacon(a,d)) {
       const p=point(a,d)
       rock(land,p,size,size*(1.28+rnd()),size*.8,a,rnd)
       point.shadow(a,d,p,size*1.72,.84)
@@ -920,12 +874,15 @@ export function buildIslands(scene, islands, docks=[]) {
   if(mapId===3)return buildCity(scene,islands,docks,{Batch,frame,rng,tint,mix,canvasMap})
   const mats=materials()
   if(mapId===1)mats.glass=portGlass()
-  islands.forEach((o,i)=>populate(scene,o,i,mats))
+  islands.forEach((o,i)=>{if(mapId!==2||!lavaLots.has(i))populate(scene,o,i,mats)})
   if(mapId===1)return buildPort(scene,mats,docks)
   for(let i=0;i<docks.length;i++) {
     const deck=new Batch()
     pier(deck,docks[i],rng(632+i))
     deck.finish(scene,mats.solid,'Pier '+i)
   }
-  if(mapId===2)return buildCaldera(scene,mats,islands[0])
+  const kit={Batch,frame,rng,tint,mix,noise,canvasMap,shrub,palm,rock,plantMaterials,mats}
+  if(mapId===0)return buildCoral(scene,islands,docks,kit)
+  const falls=buildArches(scene,mats),lava=buildCaldera(scene,islands,docks,kit)
+  return t=>{falls(t);lava(t)}
 }
