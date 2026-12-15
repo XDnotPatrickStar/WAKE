@@ -1,6 +1,7 @@
 // Reefs, volcanic islands and the marina. All geometry is built once, in metres.
 import * as THREE from 'three'
 import {mapId} from './sim.js'
+import {buildCloudCity} from './cloudcity.js'
 import {buildWhiteBay} from './whitebay.js'
 import {buildCity} from './city.js'
 import {buildRainforest} from './rainforest.js'
@@ -912,6 +913,7 @@ function populate(scene,o,index,mats) {
 }
 
 export function buildIslands(scene, islands, docks=[]) {
+  if(mapId===7)return buildCloudCity(scene,{Batch,frame,rng,tint,mix,canvasMap,shrub,plantMaterials})
   if(mapId===6)return buildWhiteBay(scene,islands,docks,{Batch,frame,rng,tint,mix,canvasMap,palm,shrub,plantMaterials})
   if(mapId===5)return buildRainforest(scene,islands,{Batch,frame,rng,tint,mix,noise,materials,shrub,palm,rock,canvasMap})
   if(mapId===4)return buildPeaks(scene,islands,{Batch,frame,rng,tint,mix,granite})

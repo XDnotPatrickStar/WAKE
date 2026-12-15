@@ -19,7 +19,7 @@ export function draftReport(me){
  const recovery=me.classic?'':'　/　累计回能与节省　'+me.draftEnergy.toFixed(2)+' 管'
  return '<div class="tally">跟浪　'+me.draftTime.toFixed(1)+' 秒'+recovery+'</div>'
 }
-export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
+export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place,field=drivers){
  // Score the field at the player's finish. Riders still on the course are
  // classified by gate progress, without extrapolating a fabricated time.
  const running=boats.slice().sort((a,b)=>rank(b)-rank(a))
@@ -37,7 +37,7 @@ export function roundReport(boats,rank,cup,battle,clock,peak,bestLap,place){
  let html='<div class="timing"><div>完赛时间<b>'+clock(me.finish)+'</b></div><div>最快单圈<b>'+clock(bestLap)+'</b></div><div>最高时速<b>'+Math.round(peak)+' KM/H</b></div></div>'
  html+='<div class="board"><div><span>'+(cup?'总榜':'本场')+'</span><span>选手</span><span>'+(cup?'本站':'完赛时间')+'</span><span>'+(cup?'积分':battle?'命中':'进度')+'</span></div>'
  order.forEach((id,i)=>{
-  const d=drivers[id],p=running.findIndex(b=>b.id===id),b=boats[id]
+  const d=field[id],p=running.findIndex(b=>b.id===id),b=boats[id]
   html+='<div class="'+(!id?'me':'')+'"><span>P'+(i+1)+'</span><span><i style="background:'+d.color+(d.color==='#282e3e'||d.color==='#8938f9'?';color:white':'')+'">'+d.num+'</i>'+d.name+'</span><span>'+
    (cup?'P'+(p+1)+'　+'+awards[p]:b.finish?clock(b.finish):'在途')+'</span><span>'+
    (cup?cup.points[id]:battle?b.hits:b.finish?'完赛':Math.max(0,b.passed-1)+' 门')+'</span></div>'
@@ -73,8 +73,9 @@ import night from './postcards/night.jpg'
 import peaks from './postcards/peaks.jpg'
 import jungle from './postcards/rainforest.jpg'
 import bay from './postcards/whitebay.jpg'
-export const art=[coral,port,caldera,night,peaks,jungle,bay]
-const stars=[1,3,5,4,5,4,4]
+import cloud from './postcards/cloudcity.jpg'
+export const art=[coral,port,caldera,night,peaks,jungle,bay,cloud]
+const stars=[1,3,5,4,5,4,4,5]
 export function difficulty(id){
  const n=stars[id]
  const shape='M9 1.2 11.44 6.25 17 7.03 12.96 10.92 13.93 16.5 9 13.84 4.07 16.5 5.04 10.92 1 7.03 6.56 6.25Z'

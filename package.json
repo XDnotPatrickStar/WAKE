@@ -1,6 +1,6 @@
 {
   "name": "wake",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "WAKE / 破浪 · Island Series",
   "directories": {
     "test": "tests"
@@ -8,6 +8,9 @@
   "scripts": {
     "test": "node tests/sim.mjs",
     "career": "node tests/career.mjs",
+    "sky": "node tests/sky.mjs full",
+    "rivals": "node tests/rivals.mjs",
+    "tactics": "node tests/tactics.mjs",
     "gp": "node tests/gp.mjs",
     "shop": "node tests/shop.mjs",
     "build": "node build.mjs",

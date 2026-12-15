@@ -29,8 +29,8 @@ try{
  if(process.argv.includes('reverse')){setReverse(true);await page.keyboard.press('v')}
  if(process.argv.includes('sunset'))await page.keyboard.press('t')
  const trap=process.argv.includes('trap')
- if(battle&&map===6&&!storm)await page.keyboard.press('ArrowUp')
- if(!battle&&map!==6)await page.keyboard.press('ArrowDown')
+ if(battle&&map>=6&&!storm)await page.keyboard.press('ArrowUp')
+ if(!battle&&map<6)await page.keyboard.press('ArrowDown')
  if(time||trap)await page.keyboard.press('ArrowDown')
  if(trap)await page.keyboard.press('ArrowDown')
  await page.keyboard.press('Enter')
@@ -52,6 +52,7 @@ try{
   if(a.passed!==previous){
    marks.push(a.elapsed)
    console.log('Gate',a.passed,a.elapsed.toFixed(2),'speed',Math.round(a.speed*3.6),'P'+a.place,'fps',a.fps,'Q',a.quality)
+   if(map===7&&process.argv.includes('views')&&a.passed<=24)await page.screenshot({path:'tests/city-'+a.passed+'.jpg',quality:92})
    previous=a.passed
   }
   const u=a.passed,g=gates[u%N],d=dist(a,g),segment=dist(g,gates[(u+N-1)%N])

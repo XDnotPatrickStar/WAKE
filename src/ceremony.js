@@ -104,7 +104,7 @@ function overlay(){
    caption('RACE PREVIEW',title,map.en,'CIRCUIT  /  '+String(mapId+1).padStart(2,'0'))
    el('.filmLegend span').textContent=info.subtitle||map.name
   }else if(name==='grid'){
-   caption('STARTING GRID',driver.name==='你'?'车手就位':driver.name,'RIDER  /  '+driver.num,
+   caption(info.duel?'RIVAL DUEL':'STARTING GRID',info.duel?'VS  '+info.duel:driver.name==='你'?'车手就位':driver.name,'RIDER  /  '+driver.num,
      map.name+'　 /　 '+String(info.boats.length).padStart(2,'0')+' 艇')
   }else if(name==='replay'){
    const seconds=Math.round((info.elapsed||0)*1000)/1000
@@ -138,7 +138,8 @@ const openings=[
  [-31,49,286,47,31,1],
  [-36,68,294,78,23,-55],
  [-54,64,254,83,14,-32],
- [5,23,145,4,16,-99]
+ [5,23,145,4,16,-99],
+ [0,61,165,0,38,-75]
 ]
 function setLens(cam,x,y,z,tx,ty,tz,fov){
  cam.position.set(x,y,z);cam.up.set(0,1,0);cam.lookAt(tx,ty,tz)
@@ -147,6 +148,7 @@ function setLens(cam,x,y,z,tx,ty,tz,fov){
 
 function airCamera(cam,u){
  const [x,y,z,tx,ty,tz]=openings[mapId]||openings[0]
+ if(mapId===7)return setLens(cam,x-u*7,y-29*u,z-73*u,tx,ty-11*u,tz-21*u,60-3*u)
  if(mapId===6)return setLens(cam,x-u*4,y-16*u,z-55*u,tx,ty+5*u,tz,65-5*u)
  setLens(cam,mix(x,tx,u*.19),y*(1-.23*u),mix(z,tz,u*.19),tx-u*16,ty,tz-u*4,48-u*3)
 }
@@ -217,8 +219,8 @@ export function createCeremony({renderer,scene,camera,models,ocean,bloom,sun,fx,
   end(false)
   const play=post?tape.play(info.boats,info.time??0):null
   const cast=play?play.cast:info.boats.map(o=>({...o}))
-  const order=info.solo?[0]:[...new Set(info.order||[])].filter(id=>models[id]).slice(0,3)
-  const stage=post&&!info.eliminated&&(info.solo||order.length===3)
+  const order=info.solo?[0]:info.duel&&post?[info.order[0]]:[...new Set(info.order||[])].filter(id=>models[id]).slice(0,3)
+  const stage=post&&!info.eliminated&&(info.solo||info.duel||order.length===3)
   clip={info,onDone,post,play,cast,order,stage:null,t:0,name:'',visible:models.map(m=>m.visible),ghost:info.ghost?.visible,
    duration:post?REPLAY+(stage?PODIUM:0):START_SHOT+GRID_SHOT}
   if(info.ghost)info.ghost.visible=false

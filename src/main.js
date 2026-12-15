@@ -1,10 +1,12 @@
 import * as T from 'three'
 import {career,modeNames} from './career.js'
+import {createGallery} from './gallery.js'
+import {rivals} from './rivals.js'
 import {createClub} from './club.js'
 import {createCeremony} from './ceremony.js'
 import {mapId,maps,setMap,setRaceSeed} from './sim.js'
 import {Items,ITEMS} from './items.js'
-import {trace,routeCards,difficulty,drivers,roundReport,initSeries,slotPanel} from './series.js'
+import {trace,routeCards,difficulty,drivers as roster,roundReport,initSeries,slotPanel} from './series.js'
 import {gates,islands,docks,track,N,length,clamp,damp,wrap,dist,sea,boat,resetBoat,rank,aiInput,tickBoat,contacts,hitGate} from './sim.js'
 import {buildIslands} from './islands.js'
 import {buildLife,moorings} from './life.js'
@@ -34,7 +36,7 @@ function save(k,v){
  }catch{}
 }
 const opt={cinema:1,rain:false,vol:.65,quality:3,level:1,view:0,shake:1,mute:false,station:0,music:.76,reverse:false,sunset:false,classic:0,...read('prefs',{})}
-if(!testing&&!new URLSearchParams(location.search).has('map'))setMap(opt.map??6)
+if(!testing&&!new URLSearchParams(location.search).has('map'))setMap(opt.map??7)
 const radio=createRadio()
 radio.tune(opt.station)
 let lastTune='',popupUntil=0,unlocked=false
@@ -142,13 +144,15 @@ function prepareCourse(){
  course=courses[index]??(courses[index]=buildCourse(worldGroup,gates))
  course.group.visible=false
 }
+const drivers=roster.slice()
 const models=Array.from({length:8},(_,i)=>createCraft(i))
 scene.add(...models)
+const fleet=models.slice()
 const fx=createEffects(scene,camera)
 const cinema=createCeremony({renderer,scene,camera,models,ocean,bloom,sun,fx,drivers,onCue:name=>fx.cue(name),
  animateWorld:(clock,cast)=>{living(clock);islandsUpdate?.(clock,cast,phase,elapsed,drivers);course.update(clock,0,mode==='trap')}})
 const cinematic=()=>!!opt.cinema&&(!testing||new URLSearchParams(location.search).has('cinema'))
-const club=createClub(profile,{sound:()=>{unlockSound();fx.cue('select')},clock,home,garage:showGarage,race:enterEvent,trail:hex=>ocean.setTrail(hex)})
+const club=createClub(profile,{sound:()=>{unlockSound();fx.cue('select')},clock,home,gallery:openGallery,garage:showGarage,race:enterEvent,trail:hex=>ocean.setTrail(hex)})
 profile.market.collection=()=>club.show('collection')
 
 let elimination=null,weather=0,draftCueAt=0
@@ -207,6 +211,16 @@ function showGarage(shop=false){
  if(changing||phase!=='menu'||dialog)return
  unlockSound();dialog='garage';keys.clear();show('menu',false);workshop.open(shop===true)
 }
+let gallery
+function openGallery(){
+ if(changing||phase!=='menu'||dialog)return
+ unlockSound();keys.clear();dialog='gallery';show('menu',false);setRunningLights(false)
+ gallery??=createGallery({renderer,model:models[0],profile,rivals,cue:()=>fx.cue('select'),onClose:()=>{
+  gallery.close();scene.add(models[0]);setRunningLights(mapId===3)
+  dialog='';keys.clear();forceCam=true;show('menu',true);club.show('profile')
+ }})
+ gallery.open()
+}
 function openClub(which){
  if(changing||phase!=='menu'||dialog)return
  unlockSound();keys.clear();club.show(which)
@@ -237,13 +251,13 @@ function routeOptions(){
  show('level',duo);show('series',cupMode(m))
  $('#quickKey').classList.toggle('active',m!=='free')
  $('#freeKey').classList.toggle('active',m==='free')
- $('#series b').textContent=tour?'七站杯赛':'单场'
+ $('#series b').textContent=tour?'八站杯赛':'单场'
  $('#series').classList.toggle('on',tour)
  $('#trace').innerHTML=trace(mapId,opt.reverse)
  $('#routeName small').textContent='0'+(mapId+1)+' / 0'+maps.length+'   '+maps[mapId].en
  $('#routeName b').textContent=maps[mapId].name
  $('#routeName span').innerHTML=(length/1000).toFixed(2)+' KM'+difficulty(mapId)
- $('#routeSelect').style.setProperty('--mapColor',['#daff31','#58f7ff','#ff9b4b','#e99aff','#ffcd6b','#5bf2ae','#57e4d1'][mapId])
+ $('#routeSelect').style.setProperty('--mapColor',['#daff31','#58f7ff','#ff9b4b','#e99aff','#ffcd6b','#5bf2ae','#57e4d1','#a0e7ff'][mapId])
  const locked=mapId===3
  $('#sunset').disabled=locked
  $('#sunset').title=locked?'夜幕都市固定夜景':'切换时段 T'
@@ -318,7 +332,7 @@ function show(id,v){$('#'+id).hidden=!v}
 $('#modes').insertBefore($('[data-mode=trap]'),$('[data-mode=free]'))
 const cards=all('#modes button')
 const modes=cards.map(b=>b.dataset.mode)
-select=Math.max(0,modes.indexOf(new URLSearchParams(location.search).has('storm')?'storm':opt.mode??(mapId===5?'storm':mapId===6?'race':'battle')))
+select=Math.max(0,modes.indexOf(new URLSearchParams(location.search).has('storm')?'storm':opt.mode??(mapId===5?'storm':mapId>=6?'race':'battle')))
 const details={
  storm:'8 艇混战　/　每 30 秒淘汰末位　/　坚持到最后',
  battle:'6 艇混战　/　2 圈　/　抢道具，按 E 使用',
@@ -338,7 +352,7 @@ function choose(i){
  select=(i+modes.length)%modes.length
  $('#selectedMode').innerHTML=cards[select].innerHTML
  const m=modes[select],r=read(recordKey(m)+'best',{})
- $('#desc').textContent=tour&&cupMode(m)?'七站积分赛　/　每站两圈　/　争夺总冠军':details[m]
+ $('#desc').textContent=tour&&cupMode(m)?'八站积分赛　/　每站两圈　/　争夺总冠军':details[m]
  $('#menuBest').textContent=m==='time'&&r.time?'最佳单圈　'+clock(r.time):multiplayer(m)&&r.race?'最佳名次　P'+r.race:m==='trap'&&r.trap?'最佳均速　'+r.trap.toFixed(1)+' KM/H':''
  routeOptions()
 }
@@ -347,12 +361,19 @@ function volume(){
 }
 function full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}
 function syncModels(){
+ // Simulation IDs stay dense. Redirect the second lane to the chosen rider,
+ // including their mesh, number, tracking marker and podium identity.
+ const opponent=event?.rivalId||1
+ for(let i=1;i<models.length;i++){
+  const id=i===1?opponent:i===opponent?1:i
+  models[i]=fleet[id];drivers[i]=roster[id]
+ }
  for(let i=0;i<models.length;i++)models[i].visible=i<boats.length
  if(ghost)ghost.visible=false
  course.group.visible=phase!=='menu'&&mode!=='free'
  show('menu',phase==='menu');show('hud',phase!=='menu');show('modal',false)
 }
-const anchors=[[3,116,.923],[-12,76,.91],[26,459,.54],[0,81,-.18],[10,128,.015],[3,142,.015],[4,130,.02]]
+const anchors=[[3,116,.923],[-12,76,.91],[26,459,.54],[0,81,-.18],[10,128,.015],[3,142,.015],[4,130,.02],[4,130,.025]]
 function home(after){
  cinema.reset();cinema.lights(0)
  if(club.active)club.close()
@@ -392,12 +413,22 @@ function start(m,advance=false){
  alertUntil=0;slot.reset();useItem=false
  $('#match').textContent=(cup?'巡回杯　'+(cup.stage+1)+' / '+cup.order.length+'　':'')+maps[mapId].name+'　 /　'+(event?event.goal:maps[mapId].tip)
  $('#hud').classList.toggle('battle',gearRace(m))
- finalKey=(event?.laps===3?'gp3.':'')+recordKey(m);best=read(finalKey+'best',{});bestLap=0
+ finalKey=(event?.rivalId?event.id+'.':event?.laps===3?'gp3.':'')+recordKey(m);best=read(finalKey+'best',{});bestLap=0
  scoring=[];peak=perfect=boostTime=0
  const classic=!!opt.classic&&m!=='trap'
  $('#hud').classList.toggle('jet',!classic);show('charge',!classic)
  elapsed=0;lastLap=0;lapTime=0;place=event?.riders??(elimination?8:racing?6:1);tipUntil=-1;forceCam=true;crashTime=-1;kick=0;camRoll=0;camHeight=0;smSpeed=0
  keys.clear();dialog='';boats=Array.from({length:event?.riders??(elimination?8:racing?6:1)},(_,i)=>boat(i,racing,classic))
+ for(const a of boats)a.raceLaps=laps
+ if(event?.rivalId){
+  const g=gates[0]
+  boats[1].rivalId=event.rivalId
+  for(const a of boats){
+   const side=a.id?3.5:-3.5
+   a.x=g.x-17*g.fx+side*g.rx;a.z=g.z-17*g.fz+side*g.rz
+   a.heading=g.angle;a.y=sea(a.x,a.z,0)
+  }
+ }
  if(elimination)for(const a of boats)a.storm=true
  items.reset(gearRace(m)?boats:undefined,opt.level,seed)
  boats[0].tune=workshop.mod();boats[0].roam=m==='free';setSwell(1+.55*weather);wavePreset=1;orbit=rise=0;looking=false;acc=0;syncModels();unlockSound();fx.cue('select')
@@ -412,10 +443,10 @@ function start(m,advance=false){
   ghost.visible=true
  }
  run={ticket:crypto.randomUUID(),name:event?.name||(cup?'群岛巡回杯':modeNames[m]),mode:m,event,map:mapId,laps,ai:opt.level,
-  meters:0,passes:0,track:new Map(),sector:[],sectors:[],sectorAt:0,record:false}
+  duel:event?.rivalId?[[],[]]:null,meters:0,passes:0,track:new Map(),sector:[],sectors:[],sectorAt:0,record:false}
  if(m!=='free'&&cinematic()){
   ocean.setStorm(weather,!!opt.shake)
-  cinema.intro({boats,ghost,title:run.name,subtitle:subtitle(),night:ocean.night,weather,quality},()=>{prev=0;acc=0;forceCam=true})
+  cinema.intro({boats,ghost,duel:event?.driver,title:run.name,subtitle:subtitle(),night:ocean.night,weather,quality},()=>{prev=0;acc=0;forceCam=true})
  }
 }
 function subtitle(){
@@ -444,7 +475,16 @@ function finish(){
  }else if(multi){
   run.record=!!best.run&&elapsed<best.run
   best.race=Math.min(best.race||boats.length,place);best.run=Math.min(best.run||Infinity,elapsed)
-  result=roundReport(boats,rank,cup,mode==='battle',clock,peak,bestLap,place)
+  result=roundReport(boats,rank,cup,mode==='battle',clock,peak,bestLap,place,drivers)
+  if(event?.rivalId){
+   result.title=place===1?'对决胜利':'负于 '+event.driver
+   const common=Math.min(...run.duel.map(s=>s.length))-1
+   if(common>=0){
+    const delta=run.duel[0][common]-run.duel[1][common]
+    result.html+='<div class="duelSplit"><b>'+event.driver+'</b>　最近共同计时点　'+(common===laps*N?'终点':'第 '+(common+1)+' 门')+
+      '<strong>'+(delta>0?'落后 ':delta<0?'领先 ':'持平 ')+Math.abs(delta).toFixed(2)+' s</strong></div>'
+   }
+  }
   order=result.more?boats.slice().sort((a,b)=>rank(b)-rank(a)).map(b=>b.id):result.order
   if(cup)run.cupPlace=result.pos
  }else{
@@ -473,7 +513,7 @@ function finish(){
  fx.cue(elimination&&place!==1?'crash':'finish')
  const reveal=()=>{show('hud',false);club.finish(run)}
  if(cinematic()){
-  cinema.outro({boats,ghost,title:run.name,subtitle:subtitle(),place:more?place:run.cupPlace||place,order:order.slice(0,3),
+  cinema.outro({boats,ghost,duel:event?.driver,title:run.name,subtitle:subtitle(),place:more?place:run.cupPlace||place,order:order.slice(0,3),
    time:t,weather,quality,night:ocean.night,eliminated:!!elimination&&place>1,solo:!multi,elapsed},reveal)
  }else reveal()
 }
@@ -517,16 +557,16 @@ function options(){
 function help(){
  const controls=[
   ['加速 / 刹车与倒车','W / S　 ·　RT / LT'],['左右转向','A D　 ·　左摇杆'],['冲刺 / 侧滑','Shift / 空格　 ·　A / X'],
-  ['使用道具','E　 ·　十字键 ↑'],['赛中复位 / 视角','R / C　 ·　Y / B'],['赛事中心 / 商店 / 档案','J / K / P'],
+  ['使用道具','E　 ·　十字键 ↑'],['赛中复位 / 视角','R / C　 ·　Y / B'],['赛事中心 / 宿敌对决 / 荣誉厅','J / Z / L'],
   ['换台或关闭 / 下一首','B / N　 ·　LB / RB'],['暂停 / 全屏 / 静音','Esc / F / M'],
   ['所有模式 / 选图 / 赛事设置','Tab / G / R'],['方向 / 时段 / 天气','V / T / Y'],
-  ['AI 难度 / 巡回杯','I / X'],['车库 / 分类 / 方案','U　 ·　Q E　 ·　Z X']
+  ['AI 难度 / 巡回杯','I / X'],['车库 / 商店 / 档案','U / K / P']
  ]
  const tips=[
   ['自动跟浪','按住油门，跟在前艇两道白浪之间就能持续加速。直道上留出约 15 至 35 米，追近后从旁边超车。'],
   ['跟浪回能','极速动力跟浪时持续回能，按住冲刺可节省最多 45% 能量。腾空、靠岸或接近急弯时限制推力，仍可回能。'],
   ['风暴淘汰赛','8 艇出发，每 30 秒淘汰末位。先比过门数，再比到下一道门的距离。风浪逐渐增强，撑过 7 轮夺冠。'],
-  ['赛事与奖金','有效完赛赚取 CR 和 REP。每 200 REP 升一级。达到指定赛事目标赢得限定装备，按 Enter 或 Esc 跳过演出。'],
+  ['赛事与宿敌','有效完赛赚取 CR 和 REP。每 200 REP 升一级。按 Z 挑战六名宿敌，全部击败后在云端水城迎战 KAI。按 L 鉴赏奖杯。'],
   ['道具对抗','穿过粉色闪电拾取。浪涌影响附近对手，漩涡留在艇后。超频加速，逆潮锁定领跑艇，金环预警时用护盾格挡。']
  ]
  modal('help','驾驶指南','<div>'+controls.map(([k,v])=>'<p>'+k+'<b>'+v+'</b></p>').join('')+'</div><div>'+
@@ -541,6 +581,7 @@ function action(code){
   if(['Space','Enter','Escape'].includes(code))cinema.skip()
   return
  }
+ if(dialog==='gallery')return gallery.input(code)
  if(club.active)return club.input(code)
  if(code==='KeyB'||code==='KeyN'){
   cycleRadio(code==='KeyN')
@@ -575,6 +616,8 @@ function action(code){
   if(code==='ArrowLeft'||code==='KeyA')return route(mapId-1)
   if(code==='ArrowRight'||code==='KeyD')return route(mapId+1)
   if(code==='KeyJ')return openClub('events')
+  if(code==='KeyZ')return openClub('rivals')
+  if(code==='KeyL')return openGallery()
   if(code==='KeyP')return openClub('profile')
   if(code==='KeyK')return showGarage(true)
   if(code==='KeyU')return showGarage()
@@ -620,7 +663,8 @@ function readPad(){
  for(const [i,code] of [[0,'Enter'],[1,dialog?'Escape':'KeyC'],[4,dialog==='garage'?'KeyQ':'KeyB'],[5,dialog==='garage'?'KeyE':'KeyN'],[9,!dialog&&phase==='menu'?'KeyR':'Escape'],[12,!dialog&&phase==='run'?'KeyE':'ArrowUp'],[13,'ArrowDown'],[14,'ArrowLeft'],[15,'ArrowRight'],[11,'KeyU'],[2,dialog==='garage'?'Space':'KeyV'],[3,dialog==='garage'?'KeyR':phase==='menu'?'KeyT':'KeyR'],[8,'KeyX'],[10,'KeyI']]){
  const v=g.buttons[i]?.pressed;if(v&&!prevPad[i]){
    const lobby=phase==='menu'&&!dialog&&!club.active
-   action(i===1&&(club.active||cinema.active)?'Escape':lobby&&i===4?'KeyJ':lobby&&i===5?'KeyK':lobby&&i===1?'KeyP':code)
+   const section=club.active==='events'||club.active==='rivals'||dialog==='gallery'
+   action(section&&i===4?'KeyQ':section&&i===5?'KeyE':club.active==='profile'&&i===2?'KeyL':i===1&&(club.active||cinema.active)?'Escape':lobby&&i===4?'KeyJ':lobby&&i===5?'KeyK':lobby&&i===1?'KeyP':code)
   };prevPad[i]=v
  }
 }
@@ -703,6 +747,7 @@ function simulation(dt){
     scoring.push(speed)
     tip('测速 '+scoring.length+' / 8　'+Math.round(speed)+' KM/H',1.17)
    }
+   if(run.duel)run.duel[a.id].push(elapsed)
    a.passed++
    if(!a.id){
     if(gateIndex%8===0){
@@ -785,9 +830,9 @@ function view(dt,boats,t){
   const yaw=anchors[mapId][2]+(mapId===3?.054:.10)*Math.sin(t*.17)
   const r=(mapId===3?4.75:4.85)*Math.max(1,1.67/camera.aspect)
   const offset=r*Math.min(2.2,camera.aspect)*(mapId===3?.163:.152)
-  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===6?1.11:mapId===5?1.18:mapId===3||mapId===4?1.04:mapId===2?.95:1.24)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
-  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===6?1.02:mapId===5?1.20:mapId===4?1.15:mapId===3?1.012:mapId===2?.87:.795),b.z-Math.sin(yaw)*offset)
-  camera.fov=mapId===6?48:mapId>=4?46:mapId===3?43:39
+  camera.position.set(b.x-Math.sin(yaw)*r,(mapId===7?1.13:mapId===6?1.11:mapId===5?1.18:mapId===3||mapId===4?1.04:mapId===2?.95:1.24)+b.y*.69+.1*Math.sin(t*.6),b.z+Math.cos(yaw)*r)
+  aim.set(b.x-Math.cos(yaw)*offset,b.y*.87+(mapId===7?1.24:mapId===6?1.02:mapId===5?1.20:mapId===4?1.15:mapId===3?1.012:mapId===2?.87:.795),b.z-Math.sin(yaw)*offset)
+  camera.fov=mapId===7?52:mapId===6?48:mapId>=4?46:mapId===3?43:39
   camera.lookAt(aim)
  }else{
   const speed=clamp(b.speed/(b.classic?36:46)),k=forceCam?1:dt
@@ -892,7 +937,7 @@ function showPack(b){
     visible.some(p=>Math.abs(p.x-point.x)<.15&&Math.abs(p.y-point.y)<.09))continue
   if(!target.hidden&&Math.abs(point.x-tx)<.16&&Math.abs(point.y-ty)<.13)continue
   visible.push({x:point.x,y:point.y})
-  const el=rivalMarkers[a.id-1]
+  const el=rivalMarkers[(event?.rivalId||a.id)-1]
   el.hidden=false
   el.style.left=(50+50*point.x)+'%';el.style.top=(50-50*point.y)+'%'
   el.style.opacity=String(.95-clamp((d-45)/24)*.86)
@@ -928,6 +973,13 @@ function hud(){
  if(phase==='menu')return
  const b=boats[0],g=gates[b.passed%N],free=mode==='free',race=multiplayer(mode)
  stormHud(b)
+ show('duelGap',!!run.duel&&phase==='run')
+ if(run.duel&&phase==='run'){
+  const common=Math.min(...run.duel.map(s=>s.length))-1
+  const gap=common<0?0:run.duel[0][common]-run.duel[1][common]
+  $('#duelGap').style.borderColor=event.color
+  $('#duelGap').textContent=event.driver+'  /  '+(common<0?'宿敌对决':'第 '+(common+1)+' 门　'+(gap<0?'领先 ':gap>0?'落后 ':'持平 ')+Math.abs(gap).toFixed(2)+' s')
+ }
  show('supply',gearRace(mode))
  show('alert',gearRace(mode)&&alertUntil>t)
  show('match',phase==='count')
@@ -984,6 +1036,10 @@ function animate(ts){
  const dt=Math.min(real,.08)
  frames++;readPad();broadcast()
  if(cinema.active){cinema.render(dt);requestAnimationFrame(animate);return}
+ if(dialog==='gallery'){
+  gallery.render(dt,ts*.001);fx.update(0,t,boats,false)
+  requestAnimationFrame(animate);return
+ }
  if(dialog==='garage'){
   workshop.render(renderer,dt,ts*.001,keys)
   fx.update(0,t,boats,false)
@@ -1026,5 +1082,5 @@ function animate(ts){
 }
 home()
 if(testing)window.mix=()=>({radio:radio.info(),opt,peak,scoring,boostTime,perfect,classic:boats[0].classic})
-if(testing)window.wake={start,home,options,help,pause,report:()=>({gpu,phase,mode,ceremony:!!cinema.active,event:event?.id,laps,screen:club.active,cr:profile.data.cr,rep:profile.data.rep,mapId,night:ocean.night,sunset:opt.sunset,seed,cup,changing,t,elapsed,place,elimination,weather,swell,frames,fps,quality,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,...renderer.info.render,boats:boats.map(o=>[o.passed,...[o.x,o.z,o.speed,o.air,o.wakeHit].map(v=>+v.toFixed(2))])}),get items(){return items},get atlas(){return {mapId,maps,gates}},get frames(){return frames},get boats(){return boats},drive(v){auto=v},step(n){for(let i=0;i<n&&!cinema.active&&phase!=='done';i++)simulation(.01)},setQuality(q){opt.quality=q;prefs()}}
+if(testing)window.wake={start,home,options,help,pause,report:()=>({gpu,phase,mode,ceremony:!!cinema.active,event:event?.id,level:opt.level,driver:drivers[1].name,laps,screen:club.active||dialog,cr:profile.data.cr,rep:profile.data.rep,mapId,night:ocean.night,sunset:opt.sunset,seed,cup,changing,t,elapsed,place,elimination,weather,swell,frames,fps,quality,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,...renderer.info.render,boats:boats.map(o=>[o.passed,...[o.x,o.z,o.speed,o.air,o.wakeHit].map(v=>+v.toFixed(2))])}),get items(){return items},get atlas(){return {mapId,maps,gates}},get frames(){return frames},get boats(){return boats},drive(v){auto=v},step(n){for(let i=0;i<n&&!cinema.active&&phase!=='done';i++)simulation(.01)},setQuality(q){opt.quality=q;prefs()}}
 requestAnimationFrame(animate)

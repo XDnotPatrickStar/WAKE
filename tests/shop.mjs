@@ -8,6 +8,8 @@ import {styleOptions} from '../src/styleKit.js'
 import {parts} from '../src/tuning.js'
 import {events,profileKey} from '../src/career.js'
 
+import {rivalGear} from '../src/rivals.js'
+const allGear=catalog.concat(rivalGear)
 const options={...styleOptions,...parts}
 const prizes=events().map(e=>e.prize).filter(Boolean)
 assert.deepEqual(prizes.sort(),catalog.filter(p=>p.exclusive).map(p=>p.id).sort())
@@ -15,11 +17,11 @@ assert.equal(new Set(catalog.map(p=>p.id)).size,catalog.length)
 assert.equal(catalog.length,67)
 for(const [k,n] of Object.entries(included)){
  const stock=options[k]
- assert.equal(stock.length,n+catalog.filter(p=>p.key===k).length)
+ assert.equal(stock.length,n+allGear.filter(p=>p.key===k).length)
  for(let i=0;i<stock.length;i++){
   assert.equal(available({owns:()=>false},k,i),i<n)
   if(i<n)continue
-  const p=catalog.find(p=>p.id===k+'.'+i)
+  const p=allGear.find(p=>p.id===k+'.'+i)
   assert.equal(p.name,stock[i].name??stock[i][0])
   assert.ok(p.exclusive?p.price===0:p.price>=1000&&p.price<=60000)
  }

@@ -43,8 +43,38 @@ export const maps=[
  [224,-313,15],[255,-217,14],[185,-144,14],[169,-50,14],[252,-8,14],[344,-78,14],
  [413,-169,15],[512,-195,15],[603,-143,15],[610,-39,15],[527,25,14],[416,40,14],
  [353,133,14],[395,228,14],[332,316,14],[209,287,14],[90,315,15],[0,258,17]
+ ]},
+ {name:'云端水城',en:'CLOUD CITY',tip:'凌云水道、天幕瀑布与环塔飞弯',nodes:[
+ [0,158,18],[0,-2,16],[0,-166,17],[-104,-279,14],
+ [-74,-423,14],[52,-498,16],[187,-430,15],[218,-289,14],
+ [150,-178,14],[241,-84,15],[368,-137,14],[439,-282,14],
+ [584,-369,14],[719,-304,15],[683,-151,16],[585,-17,15],
+ [654,118,14],[552,250,14],[446,307,15],[306,258,15],
+ [207,383,14],[127,525,15],[0,479,16],[0,312,17]
  ]}
 ]
+
+// The raceway is suspended above the clouds. Its stone shell, simulated
+// bank contacts and the water clip mask share the same two spline borders.
+export const skyBanks=[[],[]]
+const skyNodes=maps[7].nodes
+const skyDocks=[]
+function skyPath(u){
+ const i=Math.floor(u),t=u-i
+ const [p,q,r,s]=[23,24,25,26].map(j=>skyNodes[(i+j)%24])
+ return [0,1].map(j=>q[j]+.5*t*(r[j]-p[j]+t*(2*p[j]-5*q[j]+4*r[j]-s[j]+t*(-p[j]+3*q[j]-3*r[j]+s[j]))))
+}
+for(let i=0;i<240;i++){
+ const u=i/10,[x,z]=skyPath(u),[a,b]=skyPath(u-.001),[c,d]=skyPath(u+.001)
+ const w=37+4*Math.cos(u*Math.PI*2/3)+5*Math.cos(u*Math.PI*2/6)
+ const r=w/Math.hypot(c-a,b-d)
+ skyBanks[0].push([x-(b-d)*r,z-(c-a)*r])
+ skyBanks[1].push([x+(b-d)*r,z+(c-a)*r])
+}
+for(const bank of skyBanks)bank.forEach(([x,z],i)=>{
+ const [a,b]=bank[(i+1)%bank.length]
+ skyDocks.push({x:(x+a)*.5,z:(z+b)*.5,angle:Math.atan2(a-x,b-z),width:3,length:Math.hypot(a-x,b-z)})
+})
 
 // White Bay occupies a group of reclaimed islands. The two solid quays
 // enclose 449 m of clear water; the depth samples live inside their bounds.
@@ -155,6 +185,7 @@ const marina=[
  [[119,249,0,28,5],[19,-214,pi/2,26,4],[188,400,0,23,5]]
 ]
 export function geography(id){
+ if(id===7)return {islands:[],docks:skyDocks.slice()}
  return {
   islands:[coral,port,caldera,cityLots,spires,jungle,arena][id].map(([x,z,r,h],i)=>({x,z,r,h,seed:431+i*87+id*1049})),
   docks:id===4||id===5?[]:id===3?cityWalls.slice():(id===6?quays:marina[id]).map(([x,z,angle,length,width])=>({x,z,angle,length,width}))

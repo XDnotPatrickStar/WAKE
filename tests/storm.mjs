@@ -28,7 +28,7 @@ try{
  await press('Escape','r');await shot('setup')
  assert.ok(await page.isDisabled('#weather'))
  await press('Escape','g');await shot('tracks')
- assert.equal(await page.locator('.chart img').count(),7)
+ assert.equal(await page.locator('.chart img').count(),8)
  assert.ok(await page.evaluate(()=>{const s=document.querySelector('section');return s.scrollHeight<=s.clientHeight+1}))
  await press('Escape','Enter');await shot('grid')
  assert.equal((await report()).boats.length,8)
@@ -91,24 +91,33 @@ try{
  await page.evaluate(()=>{wake.drive(true);wake.step(660)})
  await shot('pack')
  await page.evaluate(()=>wake.home())
- // Replay a fixed race in a single task so render timing and the random
- // opponent grid cannot make the win-path check intermittent.
- const rounds=await page.evaluate(()=>{
-  const original=crypto.getRandomValues
-  crypto.getRandomValues=a=>{a[0]=23;return a}
-  try{wake.start('storm')}finally{crypto.getRandomValues=original}
-  wake.drive(true);wake.step(660)
-  const rounds=[]
-  for(let n=0;n<21000&&wake.boats.length>1;n++){
-   const me=wake.boats[0],count=wake.boats.length
-   if(me.item)wake.items.use(me)
-   wake.step(1)
-   if(wake.boats.length<count)rounds.push(structuredClone(wake.report()))
-   if(n%100===0&&wake.report().phase==='done')break
-  }
-  return rounds
- })
- assert.equal(rounds.length,7)
+ // Deterministic grids. The autopilot is also subject to tactical changes.
+ // Validate eliminations in every race until one reaches the victory ceremony.
+ let rounds
+ for(const seed of [23,10,11,47,81,12,7,42,101,103,305]){
+  const run=await page.evaluate(seed=>{
+   const original=crypto.getRandomValues
+   crypto.getRandomValues=a=>{a[0]=seed;return a}
+   try{wake.start('storm')}finally{crypto.getRandomValues=original}
+   wake.drive(true);wake.step(660)
+   const rounds=[]
+   for(let n=0;n<21000&&wake.boats.length>1;n++){
+    const me=wake.boats[0],count=wake.boats.length
+    if(me.item)wake.items.use(me)
+    wake.step(1)
+    if(wake.boats.length<count)rounds.push(structuredClone(wake.report()))
+    if(n%100===0&&wake.report().phase==='done')break
+   }
+   const result=wake.report()
+   if(result.place!==1)wake.home()
+   return {rounds,result}
+  },seed)
+  console.log('storm seed',seed,run.result.place,run.result.phase)
+  assert.equal(run.result.phase,'done')
+  assert.equal(run.rounds.length,8-run.result.place)
+  if(run.result.place===1){rounds=run.rounds;break}
+ }
+ assert.equal(rounds?.length,7)
  for(const [idx,r] of rounds.entries()){
   const i=idx+1
   assert.equal(r.elimination.removed.length,i)

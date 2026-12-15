@@ -1,3 +1,4 @@
+import {rivals,rivalGear,crown,availableRival} from './rivals.js'
 import {catalog} from './catalog.js'
 
 // A saved receipt, garage and inventory share one atomic localStorage write.
@@ -13,7 +14,7 @@ export const styles=[
  ['title','水线猎手',3200,'#f69a61'],['title','夜航先锋',4300,'#db91fb'],['title','分秒必争',5800,'#fcd65c'],
  ['title','暴雨领航员',9200,'#80a5ff'],['title','逐浪传奇',15000,'#e5c583']
 ].map(([key,name,price,color],i)=>({key,name,price,color,id:key+'.'+i%8}))
-export const goods=new Map([...catalog,...styles].map(it=>[it.id,it]))
+export const goods=new Map([...catalog,...styles,...rivalGear].map(it=>[it.id,it]))
 export const modeNames={race:'纯竞速',battle:'道具竞速',time:'计时赛',trap:'极速挑战',storm:'风暴淘汰赛',free:'自由驾驶'}
 export const difficultyNames=['休闲','标准','挑战']
 export function events(date=new Date()){
@@ -22,7 +23,7 @@ export function events(date=new Date()){
  const rows=[
   ['bay','白湾公开赛','OPEN','race',6,1,0,2200,'登上领奖台',r=>r.place<=3,'hull.19'],
   ['coral','珊瑚湾计时挑战','TIME ATTACK','time',0,1,0,1800,'55 秒内完赛',r=>r.elapsed<=55,'visor.13',{sunset:true}],
-  ['daily'+day,'每日轮换赛','DAILY',day%2?'battle':'race',(day*3)%7,1,1,3100,'跻身前三',r=>r.place<=3,null,{rain:day%3===0,reverse:day%4<2,sunset:day%5<2,daily:true}],
+  ['daily'+day,'每日轮换赛','DAILY',day%2?'battle':'race',(day*3)%8,1,1,3100,'跻身前三',r=>r.place<=3,null,{rain:day%3===0,reverse:day%4<2,sunset:day%5<2,daily:true}],
   ['city','霓虹邀请赛','INVITATIONAL','battle',3,2,1,3900,'前 3 名且命中对手',r=>r.place<=3&&r.hits>0,'decal.13',{rain:true}],
   ['lava','熔岩极速挑战','FLYING EIGHT','trap',2,2,0,3200,'八门均速达到 170 km/h',r=>r.trap>=170,'helmet.15',{reverse:true}],
   ['storm','雨林风暴大奖赛','ELIMINATION','storm',5,3,1,5200,'进入最后两强',r=>r.place<=2,'kit.11'],
@@ -77,7 +78,7 @@ export function career(storage){
  }
  const market={
   error:()=>error,balance:()=>state.cr,owns:id=>state.owned.includes(id),
-  source:id=>events().find(e=>e.prize===id)?.name||'赛事中心',
+  source:id=>events().find(e=>e.prize===id)?.name||rivals.find(e=>e.rewards.includes(id))?.name||(crown.includes(id)?'击败全部宿敌':'赛事中心'),
   save:garage=>update(x=>{x.garage=structuredClone(garage)}),
   buy:id=>update(x=>{
    const it=goods.get(id)
@@ -100,6 +101,7 @@ export function career(storage){
    if(!r.ticket||x.tickets.includes(r.ticket))return '本场已结算'
    if(r.mode==='free'||!Number.isFinite(r.elapsed)||r.elapsed<=0)return '无效场次'
    const e=r.event,solo=r.mode==='time'||r.mode==='trap',storm=r.mode==='storm'
+   if(e?.rivalId&&(!availableRival(e,x)||r.ai!==2||r.mode!=='race'||r.map!==e.map||r.laps!==3))return '对决条件不符'
    const valid=storm?r.passed>=4:r.passed>=r.laps*24+1
    const rows=[],award=(label,v)=>{if(v>0)rows.push([label,v])}
    // A stationary elimination, abandoned round or restart earns nothing.
@@ -107,7 +109,7 @@ export function career(storage){
    const won=completed&&!solo&&r.place===1
    const success=!!(completed&&e&&!r.more&&e.test(r))
    const first=success&&!x.cleared[e.id]
-   const unlocked=first&&e.prize&&!x.owned.includes(e.prize)?e.prize:null
+   const earned=first?(e.rewards||[e.prize].filter(Boolean)).filter(id=>!x.owned.includes(id)):[]
    if(completed){
     award(storm?'坚持奖励':'完赛奖金',storm?Math.round(r.elapsed/30)*320:solo?760:750*r.laps)
     if(!solo)award('名次奖金',[2200,1500,950,650,400,250,150,0][r.place-1])
@@ -120,7 +122,8 @@ export function career(storage){
      if(e.daily)for(const id of Object.keys(x.cleared))if(id.startsWith('daily'))delete x.cleared[id]
      x.cleared[e.id]=true
     }
-    if(unlocked)x.owned.push(unlocked)
+    if(first&&e.rivalId&&rivals.every(other=>x.cleared[other.id]))earned.push(...crown.filter(id=>!x.owned.includes(id)))
+    x.owned.push(...earned)
    }
    const total=rows.reduce((s,row)=>s+row[1],0)
    const rep=completed?(solo?45:65)+(won?40:0)+(success?60:0)+(first?50:0):0
@@ -128,13 +131,13 @@ export function career(storage){
    x.cr+=total;x.rep+=rep
    const s=x.stats
    s.races++;if(won)s.wins++
-   if(!solo&&completed&&r.place<=3)s.podiums++
+   if(!solo&&completed&&r.place<=(e?.rivalId?1:3))s.podiums++
    s.earned+=total;s.meters+=r.meters;s.hits+=r.hits;s.seconds+=r.elapsed
    s.draft+=r.draftTime;s.peak=Math.max(s.peak,r.peak)
    x.history.unshift({name:r.name,map:r.map,mode:r.mode,result:solo?r.timeLabel:'P'+r.place,total,rep})
    x.history=x.history.slice(0,8)
    x.tickets=[r.ticket,...x.tickets.slice(0,63)]
-   receipt={total,rep,before,after:x.rep,balance:x.cr,rows,success,first,unlocked,completed}
+   receipt={total,rep,before,after:x.rep,balance:x.cr,rows,success,first,unlocked:earned[0]||null,earned,completed}
   })
   if(ok)r.receipt=receipt
   return ok?receipt:null

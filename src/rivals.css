@@ -1,0 +1,29 @@
+.gpBar .competition{display:flex;gap:2.15em;height:100%;margin-left:2em}
+.gpBar .competition button{height:100%;font-weight:650;color:var(--dim)}
+.gpBar .competition .marked{color:#006e62;box-shadow:inset 0 -.2em #00b69e}
+.gpBar .competition button:hover,.gpBar .hallEntry:hover{color:#009583}
+#club .hallEntry{display:flex;align-items:center;color:#006f60;font-weight:650;margin-left:1.2em}
+.hallEntry svg{height:1.2em;margin-left:.5em;fill:none;stroke:currentColor;stroke-width:1.8}
+.rivalSchedule .gpList>button>span{font:italic 900 1.15em Arial;display:grid;place-items:center;width:2em;height:1.4em;color:#071d29!important;background:var(--badge);transform:skew(-7deg)}
+.rivalSchedule .gpList>button b{font:750 1.08em var(--font);letter-spacing:.055em}
+.rivalSchedule .gpList>button small{font-size:.75em;letter-spacing:.04em}
+.rivalSchedule .gpList>button>em{font:500 .87em var(--font)}
+.rivalSchedule .gpGoal{grid-template-columns:1fr 1fr 1.3fr}
+.rivalSchedule .gpGoal>div:last-child{text-align:right}
+.duelPoster{overflow:hidden;background-position:center 58%;color:white}
+.duelPoster:before{background:linear-gradient(97deg,#06162644,#00162548 30%,#021523e6 95%),linear-gradient(0deg,#06162777,transparent)}
+.duelPoster:after{content:'';position:absolute;left:0;bottom:0;width:100%;height:.22em;background:var(--badge)}
+.duelNo{position:absolute;font:italic 900 16em/.72 Arial;color:#fff3;left:10%;top:10%;letter-spacing:-.1em}
+.duelPortrait{position:absolute;height:98%;bottom:0;left:0;filter:drop-shadow(0 .6em 1em #02152a5e)}
+.duelType,.duelName{position:absolute;right:6%;text-align:right}
+.duelType{font:700 .8em var(--font);letter-spacing:.18em;top:11%;color:var(--badge)}
+.duelName{bottom:12%}
+.duelName>span{font-size:1.3em;font-weight:700;letter-spacing:.18em}
+.duelName>b{display:block;font:italic 900 4.62em/.96 Arial;letter-spacing:-.052em;margin:.12em .025em .22em 0}
+.duelName .rating{width:5.4em;height:1em;vertical-align:-.1em}
+#duelGap{position:absolute;top:15.8vh;left:3.7vw;border-left:.19em solid;background:linear-gradient(90deg,#001620db,#00162090);font:600 calc(1.94 * var(--u)) var(--font);padding:.5em .92em;color:white;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.duelSplit{padding:1.05em 0;margin-top:1.2em;color:var(--dim);border-top:1px solid var(--ruled)}
+.duelSplit strong{float:right;color:#007566}
+#garage #buildPanel #fitCrown{position:absolute;right:3.65vw;top:8.5vh;font-weight:650;font-size:.91em;color:#674207;letter-spacing:.03em;padding:.58em .8em;border:1px solid #d6bd80;background:#faf1d9}
+#garage #buildPanel #fitCrown:hover{background:#ffe7ac}
+#garage #buildPanel #fitCrown kbd{border:1px solid #bc9860;border-radius:.15em;padding:.05em .24em;margin-right:.38em}

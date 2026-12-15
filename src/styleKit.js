@@ -1,3 +1,4 @@
+import {rivalGear} from './rivals.js'
 import {catalog} from './catalog.js'
 // These indices are part of saved games. Keep the original RX-3 first in
 // each list, and append new parts to preserve earlier selections.
@@ -44,7 +45,7 @@ export const styleOptions = {
   ])
 }
 
-for(const item of catalog)styleOptions[item.key]?.push(item)
+for(const item of [...catalog,...rivalGear])styleOptions[item.key]?.push(item)
 export function cleanStyle(raw) {
   const next = {}
   for (const [key, choices] of Object.entries(styleOptions)) {

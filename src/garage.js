@@ -3,6 +3,7 @@ import {parts,cleanTune,tuning} from './tuning.js'
 import {setRunningLights} from './craft.js'
 import {createStudio} from './studio.js'
 import {drivers} from './series.js'
+import {crown} from './rivals.js'
 import {available} from './catalog.js'
 import {boutique} from './shop.js'
 
@@ -87,6 +88,7 @@ export function garage(scene,model,stored,commit,cue,market={}){
     return '<div>'+label+' <b style="color:'+(delta>0?'#008470':delta<0?'#b65b31':'#546871')+'">'+(delta>0?'+':'')+delta+'%</b><span><em style="width:'+v*70+'%"></em></span></div>'
    }).join('')
   }
+  $('#fitCrown').hidden=!crown.every(id=>market.owns?.(id))
   $('#pilotNo').textContent=num(draft.number)
   $('#rideClass').textContent=tuning(draft).modified?'改装组':'原厂组'
   $('#studioName').textContent=styleOptions.hull[draft.hull].name+'　/　'+styleOptions.kit[draft.kit].name
@@ -152,6 +154,15 @@ export function garage(scene,model,stored,commit,cue,market={}){
  pad.onwheel=e=>studio.zoom(Math.sign(e.deltaY)*.105)
  $('#reframe').onclick=()=>studio.focus(null)
  $('#restore').onclick=reset
+ function fitCrown(){
+  if(!crown.every(id=>market.owns?.(id)))return
+  for(const id of crown){
+   const [part,n]=id.split('.')
+   draft[part]=Number(n)
+  }
+  typed='';tab=1;row=0;studio.focus(null);refresh()
+ }
+ $('#fitCrown').onclick=fitCrown
  $('#apply').onclick=()=>close(true)
  $('#cancel').onclick=()=>close(false)
  function input(code){
@@ -160,6 +171,7 @@ export function garage(scene,model,stored,commit,cue,market={}){
   if(code==='Enter')return close(true)
   if(code==='Space')return studio.focus(null)
   if(code==='KeyR')return reset()
+  if(code==='KeyC')return fitCrown()
   if(code==='KeyZ'||code==='KeyX')return switchSlot(slot+(code==='KeyZ'?-1:1))
   if(code==='KeyQ'||code==='KeyE'||code==='Tab')return selectTab(tab+(code==='KeyQ'?-1:1))
   if(code==='KeyW'||code==='ArrowUp')return selectRow(row-1)

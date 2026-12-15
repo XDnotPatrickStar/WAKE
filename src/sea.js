@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {canalDepth,lightClouds} from './clouds.js'
 import {buildWeather,weather,setStorm} from './weather.js'
 import {bands,islands,clamp,swell,mapId,surfZones} from './sim.js'
 
@@ -169,6 +170,7 @@ function noiseTex(){
  return tex
 }
 function makeDepth(){
+ if(mapId===7)return canalDepth()
  const size=1024,data=new Uint8Array(size*size);data.fill(255)
  for(const p of islands){
   const r=p.r+136,x=p.x+332,z=p.z+512
@@ -291,9 +293,11 @@ vec3 ring(vec2 p){
  float a=exp(-dist*dist*1650.)*(1.-age)*smoothstep(.02,.12,age)*(.29+.72*h.x);
  return vec3(q/max(.01,v)*a,a);
 }
-float shore(vec2 p){return texture2D(bed,(p-vec2(180.,0.))/1024.+.5).r*127.5;}
+float canal(vec2 p){return texture2D(bed,(p-vec2(275.,0.))/1360.+.5).r;}
+float shore(vec2 p){if(circuit==7)return canal(p)*23.;return texture2D(bed,(p-vec2(180.,0.))/1024.+.5).r*127.5;}
 void main(){
  vec2 p=world.xz; vec3 eye=cameraPosition-world;
+ if(circuit==7&&canal(p)<.015)discard;
  float d=length(eye);eye/=d;
  vec4 a=texture2D(detail,p*.052+vec2(t*.015,t*.011));
  vec4 b=texture2D(detail,p.yx*.119-vec2(t*.021,t*.015));
@@ -321,6 +325,10 @@ void main(){
  caust+=texture2D(detail,sand.yx*.064+wav*.021-vec2(.008*t,.011*t)).a;
  vec3 deep=mix(vec3(.002,.174,.245),vec3(.002,.048,.137),smoothstep(2.,12.,dep));
  vec3 shallow=mix(vec3(.48,.79,.58),vec3(.015,.625,.56),smoothstep(.1,2.6,dep));
+ if(circuit==7){
+  deep=mix(vec3(.012,.278,.54),vec3(.005,.096,.342),smoothstep(2.,8.,dep));
+  shallow=mix(vec3(.62,.97,1.),vec3(.031,.633,.71),smoothstep(.2,3.8,dep));
+ }
  if(circuit==6){deep*=vec3(.77,.98,1.22);shallow*=vec3(.71,.97,1.16);}
  if(circuit==1){deep*=vec3(1.,.88,1.2);shallow*=vec3(.78,.85,1.12);}
  if(circuit==2){
@@ -419,7 +427,7 @@ void main(){
  foamColor*=1.-cloud*(night?.095:.262);
  col=mix(col,foamColor*(.76+.27*fine.b+.13*fine.a)*light,mask*.97);
  col+=vec3(.37,.64,.81)*(rings*(night?.103:.178)+flash*(.033+.15*nv));
- float fog=(night?.00195:.0019)+(night?.0019:.00254)*rain;
+ float fog=(night?.00195:circuit==7?.00163:.0019)+(night?.0019:.00254)*rain;
  col=mix(col,fogCol,1.-exp(-d*d*fog*fog));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -453,19 +461,20 @@ export function buildSea(scene,renderer,sun){
  function setSunset(enabled){
   requestedSunset=!!enabled
   const night=mapId===3,dusk=!night&&requestedSunset
-  const mode=night?2:dusk?1:0
+  const mode=night?2:(dusk?1:0)+(mapId===7?3:0)
   if(sky===mode)return
   sky=mode
+  if(mapId===7)lightClouds(renderer,dusk)
   if(night)midnight??=panorama(renderer,moon,false,true)
   else if(dusk)evening??=panorama(renderer,eveningSun,true)
   else daylight??=panorama(renderer,daySun)
   scene.background=scene.environment=(night?midnight:dusk?evening:daylight).texture
   scene.environmentIntensity=night?.52:dusk?.58:.45
-  scene.fog.color.set(night?0x403276:dusk?0xffb092:defaults.fog)
-  scene.fog.density=night?.00195:defaults.density
+  scene.fog.color.set(night?0x403276:dusk?0xffb092:mapId===7?0xc3deff:defaults.fog)
+  scene.fog.density=night?.00195:mapId===7?.00163:defaults.density
   sunDir.copy(night?moon:dusk?eveningSun:daySun)
   sun.color.set(night?0xd3e7ff:dusk?0xffb157:defaults.sun)
-  sun.intensity=night?1.46:dusk?3.18:defaults.strength
+  sun.intensity=night?1.46:dusk?3.18:mapId===7?2.56:defaults.strength
   if(fill){
    fill.color.set(night?0x9ec0ff:dusk?0xffc7cc:defaults.sky)
    fill.groundColor.set(night?0x7a70ac:dusk?0x7898c6:defaults.ground)
@@ -491,7 +500,7 @@ export function buildSea(scene,renderer,sun){
   if(grid!==r){mesh.geometry.dispose();mesh.geometry=oceanGrid(r);grid=r}
  }
  function update(cam,boats,t,fx,reflect){
-  front.update(cam,t,sky===2,sky===1,quality)
+  front.update(cam,t,sky===2,uniforms.dusk.value,quality)
   uniforms.t.value=t;uniforms.amplitude.value=swell
   uniforms.rain.value=weather.rain;uniforms.cloud.value=1-(1-weather.amount)**2;uniforms.flash.value=weather.flash
   uniforms.screenRise.value=cam.projectionMatrix.elements[5]*.5

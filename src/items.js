@@ -126,20 +126,23 @@ export class Items{
   if(!b.item)return false
   if(b.item==='shield'&&(b.warning||b.slow))return b.held>Math.min(.4,b.react)
   if(b.held<b.react)return false
-  if(b.item==='drive')return b.speed<30||Math.abs(b.steer)<.44||b.held>3
+  const eagerness=b.pilot?.items??.5
+  // Some riders spend their attack early. Others wait for a better
+  // angle or for an opponent to enter the useful part of the blast.
+  if(b.item==='drive')return b.speed<30||Math.abs(b.steer)<.25+.38*eagerness||b.held>3
   if(b.item==='tide'){
    const target=this.leader()
    return b.held>3||target!==b&&target.shield<notice&&target.guard<notice&&Math.abs(b.steer)<.58
   }
-  if(b.held>4.1)return true
-  if(b.item==='shield')return b.held>2.6
+  if(b.held>4.9-eagerness*1.6)return true
+  if(b.item==='shield')return b.held>3.2-eagerness*1.2
   for(const o of this.boats){
    if(o===b||o.finish||o.guard||o.shield)continue
-   if(b.item==='surge'&&dist(b,o)<(rank(o)>rank(b)?49:30))return true
+   if(b.item==='surge'&&dist(b,o)<(rank(o)>rank(b)?40:21)+18*eagerness)return true
    if(b.item==='vortex'){
     const x=b.x-o.x,z=b.z-o.z,c=Math.cos(o.heading),s=Math.sin(o.heading)
     const ahead=x*s-z*c
-    if(ahead>18&&ahead<100&&Math.abs(x*c+z*s)<13)return true
+    if(ahead>18&&ahead<80+40*eagerness&&Math.abs(x*c+z*s)<9+8*eagerness)return true
    }
   }
   return false

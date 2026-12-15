@@ -35,12 +35,12 @@ try{
  await shot('use')
  await press('Escape');await shot('pause');await press('Escape')
  const rounds=await page.evaluate(()=>wake.atlas.maps.length)
- assert.equal(rounds,7)
+ assert.equal(rounds,8)
  for(let k=0;k<rounds;k++){
   if(k){await press('Enter');await wait();await page.evaluate(()=>wake.drive(true));await tick(360)}
   await tick(380);await shot('turn'+k)
   const seed=await page.evaluate(()=>wake.report().seed)
-  for(let j=0;j<145;j++){
+  for(let j=0;j<205;j++){
    const [status,item]=await page.evaluate(()=>[wake.report().phase,wake.boats[0].item])
    if(status==='done')break
    if(item)await press('e')

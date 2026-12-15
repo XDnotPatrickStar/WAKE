@@ -829,13 +829,19 @@ export function createCraft(index = 0) {
     for(let id=6;id<helmets.length;id++){
       drawing=helmets[id];
       for(const s of [-1,1]){
-        if([6,9,13,15].includes(id)){
+        if(id>=16||[6,9,13,15].includes(id)){
           const disc=id===6?.046:.038;
           rod([s*.156,.001,.006],[s*.168,.001,.006],disc,glint,[.22,.44,.71],18);
           rod([s*.168,.001,.006],[s*.171,.001,.006],disc*.7,crest,metal,16);
           rod([s*.171,.001,.006],[s*.174,.001,.006],disc*.35,rim,metal,16);
         }
-        if([7,10,14].includes(id)){
+        if(id===23){
+          for(let k=0;k<3;k++){
+            const z=.014+k*.033
+            pipe([[s*.16,.009,z],[s*.14,.065,z+.04],[s*.12,.077,z+.059]],.006,crest);
+          }
+        }
+        if([7,10,14,17,20,21].includes(id)){
           const reach=id===7?.226:id===10?.271:.248;
           const peak=[[[0,.098,-.143],[s*.135,.076,-.093]],[[0,.111,-.202],[s*.151,.089,-.173]],
                       [[0,.106,-reach],[s*.148,.078,-reach+.041]]];
@@ -845,7 +851,7 @@ export function createCraft(index = 0) {
             rod([x,.116-i*.004,-.147],[x,.112-i*.004,-reach+.037],.006,crest);
           }
         }
-        if(id===8||id===12){
+        if([8,12,16,18,19,22,23].includes(id)){
           pipe([[s*.153,.008,.004],[s*.127,-.067,-.121],[s*.071,-.113,-.176],[0,-.126,-.221]],.013,crest);
           rod([s*.127,-.066,-.121],[s*.075,-.109,-.18],.014,glint);
         }

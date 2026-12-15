@@ -1,0 +1,31 @@
+body:has(#gallery) :is(#fps,#radio){visibility:hidden}
+#gallery{position:absolute;inset:0;z-index:10;touch-action:none;cursor:grab;background:linear-gradient(#04141ffe,transparent 18%,transparent 62%,#0516246e 76%,#041523fa);color:#fff;font:500 calc(2 * var(--u)) "Microsoft YaHei UI",sans-serif}
+#gallery:active{cursor:grabbing}
+#gallery button{padding:0;color:white;font-weight:600;transition:color .18s,background-color .18s}
+#gallery button:hover{color:#65f2d9}
+#gallery svg{height:1.3em;width:1.3em}
+.ghHeading,.ghBottom{position:absolute;left:4.5%;right:4.5%}
+.ghHeading{height:6em;text-shadow:0 .15em .45em #001220f5;top:0;display:flex;align-items:center;gap:1.4em}
+.ghHeading button,.ghPrev,.ghNext{display:grid;place-items:center}
+.ghHeading button svg,.ghPrev svg{transform:rotate(180deg)}
+.ghHeading b{font-size:1.55em;letter-spacing:.035em}
+.ghHeading span,.ghHeading strong,.ghCaption small,.ghHeading small{font:.85em var(--font);letter-spacing:.1em}
+.ghHeading small{margin-left:auto}
+.ghHeading strong{font-size:1.14em}
+.ghPrev,.ghNext{position:absolute;top:47%;width:2.6em;height:3.5em;background:#061f3182;font-size:1.08em}
+.ghPrev{left:3%}
+.ghNext{right:3%}
+.ghBottom{bottom:0}
+.ghCaption{position:absolute;bottom:8.28em;display:grid;align-items:center;gap:.42em;text-shadow:0 .05em .45em #051628}
+.ghCaption strong{font-size:1.69em}
+.ghCaption small{color:#8affe8}
+.ghCaption span{font-size:.89em}
+#gallery:not([data-area="0"]){background:linear-gradient(#04141fd4,transparent 16%,transparent 69%,#05162479 79%,#041523fa),linear-gradient(90deg,#051f32b8,transparent 30%,transparent 74%,#051829a5)}
+#gallery[data-mode="overview"] .ghCaption strong{font-size:1.38em}
+#gallery[data-mode="overview"] .ghCaption span{display:none}
+#gallery[data-mode="overview"] .ghCaption{bottom:8em}
+#gallery .ghDetail{position:absolute;right:0;bottom:8.28em;padding:.74em 1.56em;border:1px solid #ffffff96;background:#08213072;font-size:1em}
+.ghTabs{height:3.44em;display:flex;align-items:stretch;justify-content:center;gap:4.35em;border-top:1px solid #ffffff48;border-bottom:1px solid #ffffff48}
+.ghTabs button{border-bottom:.15em solid transparent;font-size:1.04em}
+#gallery .ghTabs button.here{color:#74f9de;border-color:#65efd8}
+.ghKeys{display:flex;justify-content:space-between;align-items:center;color:#e4f0f0;font-size:.84em;height:3.78em}
